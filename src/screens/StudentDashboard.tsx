@@ -1,0 +1,946 @@
+import React, { useState } from 'react';
+import {
+    StyleSheet,
+    View,
+    Text,
+    TouchableOpacity,
+    ScrollView,
+    Dimensions,
+    TextInput,
+    Alert,
+} from 'react-native';
+import { Ionicons, Feather } from '@expo/vector-icons';
+import { Theme } from '../theme/theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+// Import newly created sub-screens
+import StudentProfileScreen from './StudentProfileScreen';
+import SettingsScreen from './SettingsScreen';
+import StudentAIScreen from './StudentAIScreen';
+import BoardingDetailScreen from './BoardingDetailScreen';
+
+const { width } = Dimensions.get('window');
+
+interface StudentDashboardProps {
+    session: any;
+    onLogout: () => void;
+}
+
+const AVAILABLE_PLACES = [
+    {
+        id: '1',
+        name: 'Sunrise Student Residence',
+        rating: '4.8',
+        address: 'Peradeniya Road, Kandy',
+        distance: '0.4 km',
+        gender: 'Girls Only',
+        roomType: 'Single Room',
+        price: 'Rs. 8,500/month',
+        features: ['WiFi', 'Parking', 'Security'],
+        extraFeatureCount: 2,
+    },
+    {
+        id: '2',
+        name: 'Green Valley Boys Hostel',
+        rating: '4.5',
+        address: 'Gatambe, Kandy',
+        distance: '0.9 km',
+        gender: 'Boys Only',
+        price: 'Rs. 6,500/month',
+        features: ['WiFi', 'Security', 'Hot Water'],
+        extraFeatureCount: 1,
+    },
+    {
+        id: '3',
+        name: 'Scholars Inn',
+        rating: '4.9',
+        address: 'Ampitiya, Kandy',
+        distance: '1.2 km',
+        gender: 'Mixed',
+        roomType: 'Single Room',
+        price: 'Rs. 9,200/month',
+        features: ['WiFi', 'Parking', 'Security'],
+        extraFeatureCount: 3,
+    },
+    {
+        id: '4',
+        name: 'Nelum Mahal Ladies Boarding',
+        rating: '4.7',
+        address: 'Dharmaraja Road, Kandy',
+        distance: '2.0 km',
+        gender: 'Girls Only',
+        price: 'Rs. 8,000/month',
+        features: ['WiFi', 'Security', 'Hot Water'],
+        extraFeatureCount: 2,
+    },
+];
+
+export default function StudentDashboard({ session, onLogout }: StudentDashboardProps) {
+    const [activeTab, setActiveTab] = useState<'home' | 'map' | 'ai' | 'profile' | 'settings'>('home');
+    const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [selectedFilterCategory, setSelectedFilterCategory] = useState('All');
+
+    // Filter results based on search input & horizontal category filter
+    const filteredPlaces = AVAILABLE_PLACES.filter((place) => {
+        const matchesSearch = place.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            place.address.toLowerCase().includes(searchQuery.toLowerCase());
+
+        if (selectedFilterCategory === 'All') return matchesSearch;
+        if (selectedFilterCategory === 'Girls Only') return matchesSearch && place.gender === 'Girls Only';
+        if (selectedFilterCategory === 'Boys Only') return matchesSearch && place.gender === 'Boys Only';
+        if (selectedFilterCategory === 'Single Room') return matchesSearch && place.roomType === 'Single Room';
+
+        return matchesSearch;
+    });
+
+    // Handle viewing details
+    if (selectedDetailId) {
+        return (
+            <BoardingDetailScreen
+                placeId={selectedDetailId}
+                onBack={() => setSelectedDetailId(null)}
+            />
+        );
+    }
+
+    // Tab Contents Renderer helper
+    const renderTabContent = () => {
+        switch (activeTab) {
+            case 'profile':
+                return (
+                    <StudentProfileScreen
+                        onLogout={onLogout}
+                        onViewSavedPlace={(pid) => setSelectedDetailId(pid)}
+                    />
+                );
+            case 'settings':
+                return <SettingsScreen />;
+            case 'ai':
+                return <StudentAIScreen />;
+            case 'map':
+                return renderFullMapTab();
+            case 'home':
+            default:
+                return renderHomeTab();
+        }
+    };
+
+    // Full screen Map layout Tab
+    const renderFullMapTab = () => {
+        return (
+            <View style={styles.mapTabContainer}>
+                {/* Map Illustration Background */}
+                <View style={styles.fullMapMock}>
+                    <Ionicons name="map" size={80} color={Theme.colors.dotInactive} />
+                    <Text style={styles.mapLabel}>Kandy Interactive Boarding Map</Text>
+
+                    {/* Simulated price pins on the map */}
+                    <TouchableOpacity
+                        style={[styles.mapPricingPin, { top: '30%', left: '20%' }]}
+                        onPress={() => setSelectedDetailId('2')}
+                    >
+                        <Text style={styles.mapPinPriceText}>Rs 6.5k</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.mapPricingPin, { top: '45%', left: '55%' }]}
+                        onPress={() => setSelectedDetailId('1')}
+                    >
+                        <Text style={[styles.mapPinPriceText, { backgroundColor: '#f43f5e', color: '#ffffff' }]}>Rs 8.5k (Sunrise)</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.mapPricingPin, { top: '25%', left: '70%' }]}
+                        onPress={() => setSelectedDetailId('3')}
+                    >
+                        <Text style={styles.mapPinPriceText}>Rs 9.2k</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.mapPricingPin, { top: '65%', left: '40%' }]}
+                        onPress={() => setSelectedDetailId('4')}
+                    >
+                        <Text style={styles.mapPinPriceText}>Rs. 8.0k</Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* Floating Map Info Bar overlay */}
+                <View style={styles.mapFloatingInfo}>
+                    <Ionicons name="information-circle" size={18} color={Theme.colors.primary} />
+                    <Text style={styles.mapFloatingInfoText}>Tap pins to view details of nearest boarding places</Text>
+                </View>
+            </View>
+        );
+    };
+
+    // Standard Home tab component feed
+    const renderHomeTab = () => {
+        return (
+            <ScrollView style={styles.feedScroll} showsVerticalScrollIndicator={false}>
+                {/* Green Gradient Slogan Header Banner */}
+                <View style={styles.greenBannerCard}>
+                    <Text style={styles.locationInfo}><Feather name="map-pin" size={12} color="#ffffff" /> Kandy, Sri Lanka</Text>
+                    <Text style={styles.mainTitle}>Find Your Perfect Boarding Place</Text>
+                    <Text style={styles.subtextSlogan}>Trusted by 4,200+ students across Sri Lanka</Text>
+
+                    {/* Search Field Box */}
+                    <View style={styles.searchRow}>
+                        <Ionicons name="search" size={18} color={Theme.colors.textMuted} style={styles.searchIcon} />
+                        <TextInput
+                            style={styles.searchInput}
+                            placeholder="Search by area, university..."
+                            placeholderTextColor={Theme.colors.textPlaceholder}
+                            value={searchQuery}
+                            onChangeText={setSearchQuery}
+                        />
+                    </View>
+                </View>
+
+                {/* Verification counters banner */}
+                <View style={styles.statsCard}>
+                    <View style={styles.statColumn}>
+                        <Text style={styles.statNumber}>1,240+</Text>
+                        <Text style={styles.statName}>Listings</Text>
+                    </View>
+                    <View style={styles.statDivide} />
+                    <View style={styles.statColumn}>
+                        <Text style={styles.statNumber}>4,200+</Text>
+                        <Text style={styles.statName}>Students</Text>
+                    </View>
+                    <View style={styles.statDivide} />
+                    <View style={styles.statColumn}>
+                        <Text style={styles.statNumber}>98%</Text>
+                        <Text style={styles.statName}>Verified</Text>
+                    </View>
+                </View>
+
+                {/* Scrollable Filters row */}
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.categoryFiltersScroll}
+                >
+                    {['All', 'Girls Only', 'Boys Only', 'Single Room'].map((cat) => (
+                        <TouchableOpacity
+                            key={cat}
+                            style={[
+                                styles.filterBadge,
+                                selectedFilterCategory === cat ? styles.filterBadgeActive : null
+                            ]}
+                            onPress={() => setSelectedFilterCategory(cat)}
+                        >
+                            <Ionicons
+                                name={
+                                    cat === 'All' ? 'home' :
+                                        cat === 'Girls Only' ? 'female' :
+                                            cat === 'Boys Only' ? 'male' : 'person'
+                                }
+                                size={14}
+                                color={selectedFilterCategory === cat ? '#ffffff' : Theme.colors.primary}
+                                style={{ marginRight: 6 }}
+                            />
+                            <Text style={[
+                                styles.filterBadgeText,
+                                selectedFilterCategory === cat ? styles.filterTextActive : null
+                            ]}>{cat}</Text>
+                        </TouchableOpacity>
+                    ))}
+                </ScrollView>
+
+                {/* Near You Mini Map widget */}
+                <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionHeading}>Near You</Text>
+                    <TouchableOpacity onPress={() => setActiveTab('map')}>
+                        <Text style={styles.linkText}>View Map ›</Text>
+                    </TouchableOpacity>
+                </View>
+
+                <View style={styles.miniMapCard}>
+                    {/* Simulated mini map with pin markers */}
+                    <View style={styles.miniMapImageMock}>
+                        <Feather name="map" size={24} color={Theme.colors.dotInactive} />
+                        <Text style={styles.miniMapSubtitle}>Kandy, Sri Lanka</Text>
+
+                        {/* Position simulated pills */}
+                        <View style={[styles.miniMapPriceTag, { top: 20, left: 30 }]}>
+                            <Text style={styles.miniMapTagText}>Rs. 9.2k</Text>
+                        </View>
+                        <View style={[styles.miniMapPriceTag, { top: 50, left: 100 }]}>
+                            <Text style={styles.miniMapTagText}>Rs. 6.5k</Text>
+                        </View>
+                        <View style={[styles.miniMapPriceTag, { top: 30, left: 180 }]}>
+                            <Text style={styles.miniMapTagText}>Rs. 8.5k</Text>
+                        </View>
+                        <View style={[styles.miniMapPriceTag, { top: 60, left: 220, backgroundColor: '#f43f5e' }]}>
+                            <Text style={[styles.miniMapTagText, { color: '#ffffff' }]}>Rs. 7.0k</Text>
+                        </View>
+                    </View>
+                </View>
+
+                {/* Listings feed */}
+                <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionHeading}>Available Boardings <Text style={styles.resultsCount}>({filteredPlaces.length})</Text></Text>
+                    <TouchableOpacity style={styles.filterButton} onPress={() => Alert.alert('Filter', 'Filter sheet options')}>
+                        <Ionicons name="options-outline" size={14} color={Theme.colors.textDark} style={{ marginRight: 4 }} />
+                        <Text style={styles.filterBtnText}>Filter</Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* Grid items */}
+                <View style={styles.listingsGrid}>
+                    {filteredPlaces.map((place) => {
+                        const isGirls = place.gender === 'Girls Only';
+                        const isBoys = place.gender === 'Boys Only';
+                        return (
+                            <TouchableOpacity
+                                key={place.id}
+                                style={[styles.boardingCard, { width: (width - 44) / 2 }]}
+                                onPress={() => setSelectedDetailId(place.id)}
+                                activeOpacity={0.9}
+                            >
+                                {/* Thumbnail Picture Box */}
+                                <View style={styles.cardImageMock}>
+                                    <Ionicons name="home-outline" size={32} color={Theme.colors.primary} />
+
+                                    {/* Gender Tag absolute positioned */}
+                                    <View style={[styles.genderCardBadge, isBoys ? styles.boysBadge : !isGirls ? styles.mixedBadge : null]}>
+                                        <Text style={[styles.genderBadgeText, isBoys ? styles.boysBadgeText : !isGirls ? styles.mixedBadgeText : null]}>{place.gender}</Text>
+                                    </View>
+
+                                    {/* Save heart icon floating */}
+                                    <TouchableOpacity style={styles.cardHeartIcon} onPress={() => Alert.alert('Saved', `${place.name} added to favorites.`)}>
+                                        <Ionicons name="heart-outline" size={14} color={Theme.colors.textDark} />
+                                    </TouchableOpacity>
+                                </View>
+
+                                {/* Texts */}
+                                <View style={styles.cardInfoPadding}>
+                                    <View style={styles.cardTitleRating}>
+                                        <Text style={styles.cardTitle} numberOfLines={2}>{place.name}</Text>
+                                    </View>
+
+                                    <View style={styles.ratingInfoRow}>
+                                        <Ionicons name="star" size={12} color="#fca5a5" />
+                                        <Text style={styles.cardRatingLabel}>{place.rating}</Text>
+                                    </View>
+
+                                    <Text style={styles.cardDistance}><Feather name="map-pin" size={10} /> {place.address} ({place.distance})</Text>
+
+                                    {/* Features mini pills */}
+                                    <View style={styles.cardPillRow}>
+                                        {place.features.slice(0, 2).map((feat, fidx) => (
+                                            <View key={fidx} style={styles.descPill}>
+                                                <Text style={styles.descPillText}>{feat}</Text>
+                                            </View>
+                                        ))}
+                                        {place.extraFeatureCount > 0 && (
+                                            <View style={styles.descPill}>
+                                                <Text style={styles.descPillText}>+{place.extraFeatureCount}</Text>
+                                            </View>
+                                        )}
+                                    </View>
+
+                                    <View style={styles.cardPriceRow}>
+                                        <Text style={styles.cardPriceVal}>{place.price.split('/')[0]}</Text>
+                                        <Text style={styles.cardPriceUnit}>/month</Text>
+                                    </View>
+                                </View>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
+
+                {/* AI promo banner clickable widget */}
+                <TouchableOpacity
+                    style={styles.aiPromoBlock}
+                    onPress={() => setActiveTab('ai')}
+                    activeOpacity={0.9}
+                >
+                    <View style={styles.aiLogoBox}>
+                        <Ionicons name="logo-android" size={20} color="#ffffff" />
+                    </View>
+                    <View style={styles.aiPromoTexts}>
+                        <Text style={styles.aiPromoTitle}>UniStay AI Assistant</Text>
+                        <Text style={styles.aiPromoSub}>Chat to find your ideal room instantly</Text>
+                    </View>
+                    <Ionicons name="sparkles" size={18} color="#ffffff" style={{ marginLeft: 'auto' }} />
+                </TouchableOpacity>
+            </ScrollView>
+        );
+    };
+
+    return (
+        <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
+            {/* Top Toolbar Header */}
+            <View style={styles.topToolbar}>
+                <View style={styles.logoRow}>
+                    <View style={styles.brandIcon}>
+                        <Ionicons name="home" size={14} color="#ffffff" />
+                    </View>
+                    <Text style={styles.brandText}>UniStay</Text>
+                </View>
+
+                <View style={styles.headerActionIcons}>
+                    <TouchableOpacity style={styles.toolbarIcon} onPress={() => Alert.alert('Appearance', 'Toggled Appearance')}>
+                        <Ionicons name="moon-outline" size={18} color={Theme.colors.textDark} />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.toolbarIcon} onPress={() => Alert.alert('Notifications', 'No new notifications.')}>
+                        <Ionicons name="notifications-outline" size={18} color={Theme.colors.textDark} />
+                        <View style={styles.toolbarNotificationDot} />
+                    </TouchableOpacity>
+                </View>
+            </View>
+
+            {/* Sub content frame viewport */}
+            <View style={{ flex: 1 }}>
+                {renderTabContent()}
+            </View>
+
+            {/* Bottom Tab navigation navigation bar */}
+            <View style={styles.bottomTabBar}>
+                <TouchableOpacity
+                    style={styles.tabButton}
+                    onPress={() => { setActiveTab('home'); setSelectedDetailId(null); }}
+                >
+                    <Ionicons name={activeTab === 'home' ? 'home' : 'home-outline'} size={20} color={activeTab === 'home' ? Theme.colors.primary : Theme.colors.textMuted} />
+                    <Text style={[styles.tabLabel, activeTab === 'home' && styles.tabLabelActive]}>Home</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.tabButton}
+                    onPress={() => { setActiveTab('map'); setSelectedDetailId(null); }}
+                >
+                    <Ionicons name={activeTab === 'map' ? 'map' : 'map-outline'} size={20} color={activeTab === 'map' ? Theme.colors.primary : Theme.colors.textMuted} />
+                    <Text style={[styles.tabLabel, activeTab === 'map' && styles.tabLabelActive]}>Map</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.tabButton}
+                    onPress={() => { setActiveTab('ai'); setSelectedDetailId(null); }}
+                >
+                    <Ionicons name={activeTab === 'ai' ? 'logo-android' : 'chatbox-outline'} size={20} color={activeTab === 'ai' ? Theme.colors.primary : Theme.colors.textMuted} />
+                    <Text style={[styles.tabLabel, activeTab === 'ai' && styles.tabLabelActive]}>AI</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.tabButton}
+                    onPress={() => { setActiveTab('profile'); setSelectedDetailId(null); }}
+                >
+                    <Ionicons name={activeTab === 'profile' ? 'person' : 'person-outline'} size={20} color={activeTab === 'profile' ? Theme.colors.primary : Theme.colors.textMuted} />
+                    <Text style={[styles.tabLabel, activeTab === 'profile' && styles.tabLabelActive]}>Profile</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.tabButton}
+                    onPress={() => { setActiveTab('settings'); setSelectedDetailId(null); }}
+                >
+                    <Ionicons name={activeTab === 'settings' ? 'settings' : 'settings-outline'} size={20} color={activeTab === 'settings' ? Theme.colors.primary : Theme.colors.textMuted} />
+                    <Text style={[styles.tabLabel, activeTab === 'settings' && styles.tabLabelActive]}>Settings</Text>
+                </TouchableOpacity>
+            </View>
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    safeContainer: {
+        flex: 1,
+        backgroundColor: '#ffffff',
+    },
+    topToolbar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 20,
+        paddingBottom: 10,
+        backgroundColor: '#ffffff',
+        borderBottomWidth: 1,
+        borderBottomColor: '#f1f5f2',
+    },
+    logoRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    brandIcon: {
+        backgroundColor: Theme.colors.primary,
+        width: 24,
+        height: 24,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 8,
+    },
+    brandText: {
+        fontFamily: Theme.fonts.heading,
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: Theme.colors.textDark,
+    },
+    headerActionIcons: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    toolbarIcon: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        backgroundColor: '#f1f5f2',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 8,
+        position: 'relative',
+    },
+    toolbarNotificationDot: {
+        position: 'absolute',
+        top: 8,
+        right: 8,
+        width: 7,
+        height: 7,
+        borderRadius: 3.5,
+        backgroundColor: '#10b981',
+    },
+    feedScroll: {
+        flex: 1,
+    },
+    greenBannerCard: {
+        backgroundColor: Theme.colors.primary,
+        borderBottomLeftRadius: 28,
+        borderBottomRightRadius: 28,
+        paddingHorizontal: 20,
+        paddingTop: 16,
+        paddingBottom: 24,
+    },
+    locationInfo: {
+        fontFamily: Theme.fonts.bodyMedium,
+        fontSize: 12,
+        color: '#ffffff',
+        opacity: 0.9,
+        fontWeight: '600',
+        marginBottom: 8,
+    },
+    mainTitle: {
+        fontFamily: Theme.fonts.heading,
+        fontSize: 26,
+        color: '#ffffff',
+        fontWeight: 'bold',
+        marginBottom: 6,
+    },
+    subtextSlogan: {
+        fontFamily: Theme.fonts.body,
+        fontSize: 13,
+        color: '#ffffff',
+        opacity: 0.85,
+        marginBottom: 16,
+    },
+    searchRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ffffff',
+        borderRadius: 14,
+        height: 48,
+        paddingHorizontal: 16,
+    },
+    searchIcon: {
+        marginRight: 10,
+    },
+    searchInput: {
+        flex: 1,
+        fontFamily: Theme.fonts.body,
+        fontSize: 14,
+        color: Theme.colors.textDark,
+    },
+    statsCard: {
+        flexDirection: 'row',
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: Theme.colors.borderLight,
+        borderRadius: 20,
+        marginHorizontal: 20,
+        marginTop: -16,
+        paddingVertical: 14,
+        justifyContent: 'space-around',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.05,
+        shadowRadius: 10,
+        elevation: 2,
+    },
+    statColumn: {
+        alignItems: 'center',
+        flex: 1,
+    },
+    statNumber: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 15,
+        color: Theme.colors.primary,
+        fontWeight: '700',
+    },
+    statName: {
+        fontFamily: Theme.fonts.body,
+        fontSize: 11,
+        color: Theme.colors.textMuted,
+        marginTop: 2,
+    },
+    statDivide: {
+        width: 1,
+        backgroundColor: '#e6ede8',
+        height: '70%',
+        alignSelf: 'center',
+    },
+    categoryFiltersScroll: {
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+    },
+    filterBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#e2ece7',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        marginRight: 8,
+        backgroundColor: '#f8faf9',
+    },
+    filterBadgeActive: {
+        backgroundColor: Theme.colors.primary,
+        borderColor: Theme.colors.primary,
+    },
+    filterBadgeText: {
+        fontFamily: Theme.fonts.bodyMedium,
+        fontSize: 12,
+        color: Theme.colors.textDark,
+        fontWeight: '600',
+    },
+    filterTextActive: {
+        color: '#ffffff',
+    },
+    sectionHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 20,
+        marginTop: 10,
+        marginBottom: 10,
+    },
+    sectionHeading: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 16,
+        color: Theme.colors.textDark,
+        fontWeight: '700',
+    },
+    linkText: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 12,
+        color: Theme.colors.primary,
+        fontWeight: '700',
+    },
+    miniMapCard: {
+        marginHorizontal: 20,
+        height: 120,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: Theme.colors.borderLight,
+        backgroundColor: '#e7edea',
+        overflow: 'hidden',
+        marginBottom: 10,
+    },
+    miniMapImageMock: {
+        width: '100%',
+        height: '100%',
+        backgroundColor: '#e3ece8',
+        justifyContent: 'center',
+        alignItems: 'center',
+        position: 'relative',
+    },
+    miniMapSubtitle: {
+        fontFamily: Theme.fonts.body,
+        fontSize: 11,
+        color: Theme.colors.textMuted,
+        marginTop: 4,
+    },
+    miniMapPriceTag: {
+        position: 'absolute',
+        backgroundColor: '#ffffff',
+        borderRadius: 8,
+        paddingHorizontal: 6,
+        paddingVertical: 3,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+        elevation: 2,
+    },
+    miniMapTagText: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 9,
+        fontWeight: '700',
+        color: Theme.colors.primary,
+    },
+    resultsCount: {
+        color: Theme.colors.textMuted,
+        fontWeight: 'normal',
+    },
+    filterButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    filterBtnText: {
+        fontFamily: Theme.fonts.bodyMedium,
+        fontSize: 12,
+        color: Theme.colors.textDark,
+    },
+    listingsGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingBottom: 16,
+    },
+    boardingCard: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: Theme.colors.borderLight,
+        borderRadius: 18,
+        marginBottom: 16,
+        overflow: 'hidden',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.02,
+        shadowRadius: 6,
+        elevation: 1,
+    },
+    cardImageMock: {
+        height: 100,
+        backgroundColor: '#f1f5f2',
+        justifyContent: 'center',
+        alignItems: 'center',
+        position: 'relative',
+    },
+    genderCardBadge: {
+        position: 'absolute',
+        bottom: 8,
+        left: 8,
+        backgroundColor: '#fce7f3',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    boysBadge: {
+        backgroundColor: '#e0f2fe',
+    },
+    mixedBadge: {
+        backgroundColor: '#f3e8ff',
+    },
+    genderBadgeText: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 9,
+        color: '#db2777',
+        fontWeight: '700',
+    },
+    boysBadgeText: {
+        color: '#0284c7',
+    },
+    mixedBadgeText: {
+        color: '#7c3aed',
+    },
+    cardHeartIcon: {
+        position: 'absolute',
+        top: 8,
+        right: 8,
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: '#ffffff',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    cardInfoPadding: {
+        padding: 12,
+    },
+    cardTitleRating: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+    },
+    cardTitle: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 13,
+        color: Theme.colors.textDark,
+        fontWeight: '700',
+        flex: 1,
+    },
+    ratingInfoRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 4,
+    },
+    cardRatingLabel: {
+        fontFamily: Theme.fonts.bodyMedium,
+        fontSize: 11,
+        color: Theme.colors.textDark,
+        fontWeight: '600',
+        marginLeft: 4,
+    },
+    cardDistance: {
+        fontFamily: Theme.fonts.body,
+        fontSize: 10,
+        color: Theme.colors.textMuted,
+        marginTop: 4,
+    },
+    cardPillRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        marginTop: 8,
+    },
+    descPill: {
+        backgroundColor: '#f3faf6',
+        borderRadius: 6,
+        paddingHorizontal: 6,
+        paddingVertical: 3,
+        marginRight: 4,
+        marginBottom: 4,
+    },
+    descPillText: {
+        fontFamily: Theme.fonts.body,
+        fontSize: 9,
+        color: Theme.colors.primary,
+    },
+    cardPriceRow: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+        marginTop: 8,
+    },
+    cardPriceVal: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 14,
+        color: Theme.colors.primary,
+        fontWeight: '700',
+    },
+    cardPriceUnit: {
+        fontFamily: Theme.fonts.body,
+        fontSize: 9,
+        color: Theme.colors.textMuted,
+        marginLeft: 2,
+    },
+    aiPromoBlock: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: Theme.colors.primary,
+        borderRadius: 16,
+        marginHorizontal: 20,
+        padding: 14,
+        marginBottom: 20,
+        marginTop: 10,
+    },
+    aiLogoBox: {
+        width: 34,
+        height: 34,
+        borderRadius: 10,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 12,
+    },
+    aiPromoTexts: {
+        flex: 1,
+    },
+    aiPromoTitle: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 14,
+        color: '#ffffff',
+        fontWeight: '700',
+    },
+    aiPromoSub: {
+        fontFamily: Theme.fonts.body,
+        fontSize: 11,
+        color: '#ffffff',
+        opacity: 0.9,
+    },
+    bottomTabBar: {
+        flexDirection: 'row',
+        borderTopWidth: 1,
+        borderTopColor: '#f1f5f2',
+        backgroundColor: '#ffffff',
+        paddingVertical: 8,
+        height: 60,
+    },
+    tabButton: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    tabLabel: {
+        fontFamily: Theme.fonts.bodyMedium,
+        fontSize: 10,
+        color: Theme.colors.textMuted,
+        marginTop: 4,
+    },
+    tabLabelActive: {
+        color: Theme.colors.primary,
+        fontWeight: '600',
+    },
+    mapTabContainer: {
+        flex: 1,
+        position: 'relative',
+    },
+    fullMapMock: {
+        flex: 1,
+        backgroundColor: '#e2ece8',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    mapLabel: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 14,
+        color: Theme.colors.textMuted,
+        marginTop: 10,
+    },
+    mapPricingPin: {
+        position: 'absolute',
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: Theme.colors.primary,
+        borderRadius: 20,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.15,
+        shadowRadius: 4,
+        elevation: 3,
+    },
+    mapPinPriceText: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 11,
+        fontWeight: '700',
+        color: Theme.colors.primary,
+    },
+    mapFloatingInfo: {
+        position: 'absolute',
+        bottom: 20,
+        left: 20,
+        right: 20,
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: Theme.colors.borderLight,
+        borderRadius: 14,
+        padding: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        elevation: 2,
+    },
+    mapFloatingInfoText: {
+        fontFamily: Theme.fonts.bodyMedium,
+        fontSize: 12,
+        color: Theme.colors.textDark,
+        marginLeft: 8,
+        flex: 1,
+    },
+});
