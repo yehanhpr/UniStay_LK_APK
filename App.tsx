@@ -26,6 +26,7 @@ type ScreenState =
 export default function App() {
     const [currentScreen, setCurrentScreen] = useState<ScreenState>('splash');
     const [authLoading, setAuthLoading] = useState(true);
+    const [session, setSession] = useState<any>(null);
 
     // Load custom expo-fonts
     const [fontsLoaded] = useFonts({
@@ -40,6 +41,7 @@ export default function App() {
         const checkSession = async () => {
             try {
                 const { data: { session } } = await supabase.auth.getSession();
+                setSession(session);
                 if (session && session.user) {
                     // Fetch user role from database
                     const { data: profile, error } = await supabase
@@ -74,6 +76,7 @@ export default function App() {
 
         // Listen for Auth changes (Sign In / Out)
         const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+            setSession(session);
             if (event === 'SIGNED_OUT') {
                 setCurrentScreen('login');
             } else if (event === 'SIGNED_IN' && session) {
@@ -150,7 +153,7 @@ export default function App() {
                 />
             );
         case 'student_dashboard':
-            return <StudentDashboard onLogout={() => setCurrentScreen('login')} />;
+            return <StudentDashboard session={session} onLogout={() => setCurrentScreen('login')} />;
         case 'owner_dashboard':
             return <OwnerDashboard onLogout={() => setCurrentScreen('login')} />;
         case 'admin_dashboard':

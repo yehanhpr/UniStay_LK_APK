@@ -10,6 +10,7 @@ import {
     Platform,
     ActivityIndicator,
     Dimensions,
+    ScrollView,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Theme } from '../theme/theme';

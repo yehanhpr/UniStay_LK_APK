@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
         marginTop: 6,
     },
     detailLabel: {
-        fontFamily: Theme.fonts.bodyText,
+        fontFamily: Theme.fonts.body,
         fontSize: 11,
         color: Theme.colors.textMuted,
         marginTop: 2,
