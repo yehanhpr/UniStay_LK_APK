@@ -36,8 +36,6 @@ const PREFERENCE_OPTIONS = [
 export default function StudentSignUpScreen({ onBack, onSignUpSuccess }: StudentSignUpScreenProps) {
     const [fullName, setFullName] = useState('');
     const [university, setUniversity] = useState('');
-    const [faculty, setFaculty] = useState('');
-    const [studentId, setStudentId] = useState('');
     const [email, setEmail] = useState('');
     const [phoneNumber, setPhoneNumber] = useState('');
     const [password, setPassword] = useState('');
@@ -58,7 +56,6 @@ export default function StudentSignUpScreen({ onBack, onSignUpSuccess }: Student
         if (
             !fullName.trim() ||
             !university.trim() ||
-            !faculty.trim() ||
             !email.trim() ||
             !phoneNumber.trim() ||
             !password ||
@@ -100,8 +97,6 @@ export default function StudentSignUpScreen({ onBack, onSignUpSuccess }: Student
             const { error: detailsErr } = await supabase.from('student_details').insert({
                 id: authData.user.id,
                 university: university.trim(),
-                faculty: faculty.trim(),
-                student_id: studentId.trim() || null,
                 preferred_room_types: selectedPreferences,
             });
 
@@ -159,22 +154,6 @@ export default function StudentSignUpScreen({ onBack, onSignUpSuccess }: Student
                             placeholderTextColor={Theme.colors.textPlaceholder}
                             value={university}
                             onChangeText={setUniversity}
-                        />
-
-                        <TextInput
-                            style={styles.input}
-                            placeholder="Faculty"
-                            placeholderTextColor={Theme.colors.textPlaceholder}
-                            value={faculty}
-                            onChangeText={setFaculty}
-                        />
-
-                        <TextInput
-                            style={styles.input}
-                            placeholder="Student ID (optional)"
-                            placeholderTextColor={Theme.colors.textPlaceholder}
-                            value={studentId}
-                            onChangeText={setStudentId}
                         />
 
                         <TextInput

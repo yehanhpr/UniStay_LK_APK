@@ -31,7 +31,7 @@ CREATE POLICY "Allow users to update own profile"
 CREATE TABLE IF NOT EXISTS public.student_details (
     id UUID REFERENCES public.profiles(id) ON DELETE CASCADE PRIMARY KEY,
     university TEXT NOT NULL,
-    faculty TEXT NOT NULL,
+    faculty TEXT, -- Optional
     student_id TEXT, -- Optional
     preferred_room_types TEXT[] DEFAULT '{}'::TEXT[] NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
