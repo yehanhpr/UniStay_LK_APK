@@ -81,7 +81,7 @@ export default function OwnerSignUpScreen({ onBack, onSignUpSuccess }: OwnerSign
 
         setLoading(true);
         try {
-            // 1. Sign up user via Supabase Auth
+            // 1. Sign up user via Supabase Auth (database trigger automatically creates profile and owner_details)
             const { data: authData, error: authErr } = await supabase.auth.signUp({
                 email: email.trim(),
                 password: password,
@@ -90,24 +90,15 @@ export default function OwnerSignUpScreen({ onBack, onSignUpSuccess }: OwnerSign
                         full_name: fullName.trim(),
                         phone_number: phoneNumber.trim(),
                         role: 'owner',
+                        nic_number: nicNumber.trim(),
+                        whatsapp_number: whatsApp.trim() || null,
+                        property_address: propertyAddress.trim(),
                     },
                 },
             });
 
             if (authErr) throw authErr;
             if (!authData.user) throw new Error('Sign up failed.');
-
-            // 2. Insert into owner_details table
-            const { error: detailsErr } = await supabase.from('owner_details').insert({
-                id: authData.user.id,
-                nic_number: nicNumber.trim(),
-                whatsapp_number: whatsApp.trim() || null,
-                property_address: propertyAddress.trim(),
-                nic_proof_url: 'uploads/nic_proofs/' + authData.user.id + '/NIC_Proof_Document.pdf',
-                status: 'pending_review',
-            });
-
-            if (detailsErr) throw detailsErr;
 
             Alert.alert('Registration Submitted', 'Your Owner account was created under review! We will send you an SMS once verified.', [
                 { text: 'OK', onPress: onSignUpSuccess },

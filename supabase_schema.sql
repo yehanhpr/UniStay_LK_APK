@@ -88,15 +88,48 @@ CREATE POLICY "Allow owners to update own details"
 -- Automatically create profile entry on User Signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger AS $$
+DECLARE
+    user_role TEXT;
+    pref_rooms TEXT[];
 BEGIN
+    user_role := COALESCE(new.raw_user_meta_data->>'role', 'student');
+    
+    -- 1. Insert into public.profiles
     INSERT INTO public.profiles (id, full_name, email, phone_number, role)
     VALUES (
         new.id,
         COALESCE(new.raw_user_meta_data->>'full_name', ''),
         new.email,
         COALESCE(new.raw_user_meta_data->>'phone_number', ''),
-        COALESCE(new.raw_user_meta_data->>'role', 'student')
+        user_role
     );
+    
+    -- 2. Insert into respective details table depending on the role
+    IF user_role = 'student' THEN
+        IF new.raw_user_meta_data ? 'preferred_room_types' AND jsonb_typeof(new.raw_user_meta_data->'preferred_room_types') = 'array' THEN
+            SELECT ARRAY(SELECT jsonb_array_elements_text(new.raw_user_meta_data->'preferred_room_types')) INTO pref_rooms;
+        ELSE
+            pref_rooms := '{}'::text[];
+        END IF;
+
+        INSERT INTO public.student_details (id, university, preferred_room_types)
+        VALUES (
+            new.id,
+            COALESCE(new.raw_user_meta_data->>'university', ''),
+            pref_rooms
+        );
+    ELSIF user_role = 'owner' THEN
+        INSERT INTO public.owner_details (id, nic_number, whatsapp_number, property_address, nic_proof_url, status)
+        VALUES (
+            new.id,
+            COALESCE(new.raw_user_meta_data->>'nic_number', ''),
+            new.raw_user_meta_data->>'whatsapp_number',
+            COALESCE(new.raw_user_meta_data->>'property_address', ''),
+            'uploads/nic_proofs/' || new.id || '/NIC_Proof_Document.pdf',
+            'pending_review'
+        );
+    END IF;
+
     RETURN new;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;

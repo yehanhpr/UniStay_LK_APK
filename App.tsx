@@ -11,6 +11,7 @@ import OwnerSignUpScreen from './src/screens/OwnerSignUpScreen';
 import StudentDashboard from './src/screens/StudentDashboard';
 import OwnerDashboard from './src/screens/OwnerDashboard';
 import AdminDashboard from './src/screens/AdminDashboard';
+import AdminLoginScreen from './src/screens/AdminLoginScreen';
 import { supabase } from './src/services/supabase';
 
 type ScreenState =
@@ -21,6 +22,7 @@ type ScreenState =
     | 'owner_signup'
     | 'student_dashboard'
     | 'owner_dashboard'
+    | 'admin_login'
     | 'admin_dashboard';
 
 export default function App() {
@@ -134,7 +136,7 @@ export default function App() {
                 <LoginScreen
                     onNavigateToStudentSignUp={() => setCurrentScreen('student_signup')}
                     onNavigateToOwnerSignUp={() => setCurrentScreen('owner_signup')}
-                    onNavigateToAdminPortal={() => setCurrentScreen('admin_dashboard')}
+                    onNavigateToAdminPortal={() => setCurrentScreen('admin_login')}
                     onLoginSuccess={handleLoginSuccess}
                 />
             );
@@ -156,6 +158,13 @@ export default function App() {
             return <StudentDashboard session={session} onLogout={() => setCurrentScreen('login')} />;
         case 'owner_dashboard':
             return <OwnerDashboard onLogout={() => setCurrentScreen('login')} />;
+        case 'admin_login':
+            return (
+                <AdminLoginScreen
+                    onBack={() => setCurrentScreen('login')}
+                    onLoginSuccess={() => setCurrentScreen('admin_dashboard')}
+                />
+            );
         case 'admin_dashboard':
             return <AdminDashboard onLogout={() => setCurrentScreen('login')} />;
         default:

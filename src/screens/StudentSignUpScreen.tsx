@@ -77,7 +77,7 @@ export default function StudentSignUpScreen({ onBack, onSignUpSuccess }: Student
 
         setLoading(true);
         try {
-            // 1. Sign up user via Supabase Auth
+            // 1. Sign up user via Supabase Auth (database trigger automatically creates profile and student_details)
             const { data: authData, error: authErr } = await supabase.auth.signUp({
                 email: email.trim(),
                 password: password,
@@ -86,21 +86,14 @@ export default function StudentSignUpScreen({ onBack, onSignUpSuccess }: Student
                         full_name: fullName.trim(),
                         phone_number: phoneNumber.trim(),
                         role: 'student',
+                        university: university.trim(),
+                        preferred_room_types: selectedPreferences,
                     },
                 },
             });
 
             if (authErr) throw authErr;
             if (!authData.user) throw new Error('Sign up failed.');
-
-            // 2. Insert into student_details table
-            const { error: detailsErr } = await supabase.from('student_details').insert({
-                id: authData.user.id,
-                university: university.trim(),
-                preferred_room_types: selectedPreferences,
-            });
-
-            if (detailsErr) throw detailsErr;
 
             Alert.alert('Success', 'Student Account Created Successfully! Welcome to UniStay.', [
                 { text: 'OK', onPress: onSignUpSuccess },

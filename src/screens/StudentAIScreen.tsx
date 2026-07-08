@@ -36,7 +36,11 @@ const CHIPS_PROMPTS = [
     { label: '📶 Single rooms with WiFi', query: 'Show single rooms that have WiFi.' },
 ];
 
-export default function StudentAIScreen() {
+interface StudentAIScreenProps {
+    isDarkMode?: boolean;
+}
+
+export default function StudentAIScreen({ isDarkMode = false }: StudentAIScreenProps) {
     const [messages, setMessages] = useState<Message[]>([
         {
             id: '1',
@@ -121,27 +125,27 @@ export default function StudentAIScreen() {
                 )}
 
                 <View style={{ flex: 1 }}>
-                    <View style={[styles.bubble, isAI ? styles.aiBubble : styles.userBubble]}>
-                        <Text style={[styles.bubbleText, isAI ? styles.aiText : styles.userText]}>
+                    <View style={[styles.bubble, isAI ? styles.aiBubble : styles.userBubble, isAI && isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d2d2d' }]}>
+                        <Text style={[styles.bubbleText, isAI ? styles.aiText : styles.userText, isAI && isDarkMode && { color: '#ffffff' }]}>
                             {item.text}
                         </Text>
                     </View>
 
                     {item.comparisonData && (
-                        <View style={styles.comparisonTable}>
-                            <View style={styles.tableHeader}>
-                                <Text style={styles.thName}>Boarding</Text>
-                                <Text style={styles.thPrice}>Price</Text>
-                                <Text style={styles.thFeature}>Details</Text>
+                        <View style={[styles.comparisonTable, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d2d2d' }]}>
+                            <View style={[styles.tableHeader, isDarkMode && { borderBottomColor: '#2d2d2d' }]}>
+                                <Text style={[styles.thName, isDarkMode && { color: '#ffffff' }]}>Boarding</Text>
+                                <Text style={[styles.thPrice, isDarkMode && { color: '#ffffff' }]}>Price</Text>
+                                <Text style={[styles.thFeature, isDarkMode && { color: '#ffffff' }]}>Details</Text>
                             </View>
                             {item.comparisonData.map((row, idx) => (
-                                <View key={idx} style={styles.tableRow}>
+                                <View key={idx} style={[styles.tableRow, isDarkMode && { borderBottomColor: '#2d2d2d' }]}>
                                     <View style={styles.tdNameCol}>
-                                        <Text style={styles.tdName} numberOfLines={1}>{row.name}</Text>
-                                        <Text style={styles.tdDist}>{row.distance}</Text>
+                                        <Text style={[styles.tdName, isDarkMode && { color: '#ffffff' }]} numberOfLines={1}>{row.name}</Text>
+                                        <Text style={[styles.tdDist, isDarkMode && { color: '#888888' }]}>{row.distance}</Text>
                                     </View>
                                     <Text style={styles.tdPrice}>{row.price}</Text>
-                                    <Text style={styles.tdFeat} numberOfLines={1}>{row.features}</Text>
+                                    <Text style={[styles.tdFeat, isDarkMode && { color: '#888888' }]} numberOfLines={1}>{row.features}</Text>
                                 </View>
                             ))}
                         </View>
@@ -152,19 +156,19 @@ export default function StudentAIScreen() {
     };
 
     return (
-        <SafeAreaView style={styles.container} edges={['bottom']}>
+        <SafeAreaView style={[styles.container, isDarkMode && { backgroundColor: '#121212' }]} edges={['bottom']}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                style={styles.container}
+                style={[styles.container, isDarkMode && { backgroundColor: '#121212' }]}
             >
                 {/* Header */}
-                <View style={styles.header}>
+                <View style={[styles.header, isDarkMode && { backgroundColor: '#1a1a1a', borderBottomColor: '#2b2b2b' }]}>
                     <View style={styles.headerTitleRow}>
                         <View style={styles.assistantIcon}>
                             <Ionicons name="chatbubble-ellipses" size={20} color="#ffffff" />
                         </View>
                         <View>
-                            <Text style={styles.headerTitle}>UniStay AI Assistant</Text>
+                            <Text style={[styles.headerTitle, isDarkMode && { color: '#ffffff' }]}>UniStay AI Assistant</Text>
                             <Text style={styles.headerSubtitle}>Online · Ready to Help</Text>
                         </View>
                     </View>
@@ -182,31 +186,31 @@ export default function StudentAIScreen() {
                         loading ? (
                             <View style={styles.typingContainer}>
                                 <ActivityIndicator color={Theme.colors.primary} size="small" />
-                                <Text style={styles.typingText}>UniStay Agent is analyzing...</Text>
+                                <Text style={[styles.typingText, isDarkMode && { color: '#888888' }]}>UniStay Agent is analyzing...</Text>
                             </View>
                         ) : null
                     }
                 />
 
                 {/* Prompts chips row */}
-                <View style={styles.chipsContainer}>
+                <View style={[styles.chipsContainer, isDarkMode && { backgroundColor: '#1a1a1a', borderTopColor: '#2b2b2b' }]}>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollChips}>
                         {CHIPS_PROMPTS.map((chip, idx) => (
                             <TouchableOpacity
                                 key={idx}
-                                style={styles.chipButton}
+                                style={[styles.chipButton, isDarkMode && { backgroundColor: '#2d2d2d', borderColor: '#3d3d3d' }]}
                                 onPress={() => handleSend(chip.query)}
                             >
-                                <Text style={styles.chipText}>{chip.label}</Text>
+                                <Text style={[styles.chipText, isDarkMode && { color: '#ffffff' }]}>{chip.label}</Text>
                             </TouchableOpacity>
                         ))}
                     </ScrollView>
                 </View>
 
                 {/* Input row */}
-                <View style={styles.inputRow}>
+                <View style={[styles.inputRow, isDarkMode && { backgroundColor: '#1a1a1a', borderTopColor: '#2b2b2b' }]}>
                     <TextInput
-                        style={styles.chatInput}
+                        style={[styles.chatInput, isDarkMode && { backgroundColor: '#2d2d2d', borderColor: '#3d3d3d', color: '#ffffff' }]}
                         placeholder="Ask me: 'compare Peradeniya boardings'..."
                         placeholderTextColor={Theme.colors.textPlaceholder}
                         value={inputText}

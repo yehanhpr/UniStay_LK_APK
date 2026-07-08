@@ -1,0 +1,3 @@
+﻿C:\Users\yeshr\OneDrive\Desktop\GitHub\Pizza_Ordering _System\Pizza-Ordering-System\backend\.env
+C:\Users\yeshr\OneDrive\Desktop\GitHub\Pizza_Ordering _System\RavinduUni\Ecommerce-Platform-for-clothing-store\server\.env
+C:\Users\yeshr\OneDrive\Desktop\GitHub\UniStay\.env

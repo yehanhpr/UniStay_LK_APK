@@ -8,6 +8,7 @@ import {
     Dimensions,
     TextInput,
     Alert,
+    Modal,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Theme } from '../theme/theme';
@@ -38,6 +39,7 @@ const AVAILABLE_PLACES = [
         price: 'Rs. 8,500/month',
         features: ['WiFi', 'Parking', 'Security'],
         extraFeatureCount: 2,
+        university: 'University of Peradeniya',
     },
     {
         id: '2',
@@ -49,6 +51,7 @@ const AVAILABLE_PLACES = [
         price: 'Rs. 6,500/month',
         features: ['WiFi', 'Security', 'Hot Water'],
         extraFeatureCount: 1,
+        university: 'University of Peradeniya',
     },
     {
         id: '3',
@@ -61,6 +64,7 @@ const AVAILABLE_PLACES = [
         price: 'Rs. 9,200/month',
         features: ['WiFi', 'Parking', 'Security'],
         extraFeatureCount: 3,
+        university: 'University of Peradeniya',
     },
     {
         id: '4',
@@ -72,6 +76,7 @@ const AVAILABLE_PLACES = [
         price: 'Rs. 8,000/month',
         features: ['WiFi', 'Security', 'Hot Water'],
         extraFeatureCount: 2,
+        university: 'University of Peradeniya',
     },
 ];
 
@@ -80,11 +85,50 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
     const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedFilterCategory, setSelectedFilterCategory] = useState('All');
+    const [isDarkMode, setIsDarkMode] = useState(false);
+    const [notifModalVisible, setNotifModalVisible] = useState(false);
+
+    // Initial student notifications state
+    const [notifications, setNotifications] = useState([
+        {
+            id: 'sn1',
+            title: 'Booking Confirmed',
+            body: 'Kumari Perera approved your inquiry for Sunrise Student Residence.',
+            time: '10 mins ago',
+            read: false,
+        },
+        {
+            id: 'sn2',
+            title: 'New Room Match',
+            body: 'A new Girls Only Single Room listed near Peradeniya Road.',
+            time: '2 hrs ago',
+            read: false,
+        },
+        {
+            id: 'sn3',
+            title: 'AI Assistant Tip',
+            body: 'Say hello to our AI Finder assistant to get matches!',
+            time: 'Yesterday',
+            read: true,
+        },
+    ]);
+
+    const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
+
+    const handleMarkAllNotificationsRead = () => {
+        setNotifications(notifications.map((n) => ({ ...n, read: true })));
+    };
+
+    const handleClearNotifications = () => {
+        setNotifications([]);
+    };
 
     // Filter results based on search input & horizontal category filter
     const filteredPlaces = AVAILABLE_PLACES.filter((place) => {
-        const matchesSearch = place.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            place.address.toLowerCase().includes(searchQuery.toLowerCase());
+        const query = searchQuery.toLowerCase().trim();
+        const matchesSearch = place.name.toLowerCase().includes(query) ||
+            place.address.toLowerCase().includes(query) ||
+            place.university.toLowerCase().includes(query);
 
         if (selectedFilterCategory === 'All') return matchesSearch;
         if (selectedFilterCategory === 'Girls Only') return matchesSearch && place.gender === 'Girls Only';
@@ -92,6 +136,10 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
         if (selectedFilterCategory === 'Single Room') return matchesSearch && place.roomType === 'Single Room';
 
         return matchesSearch;
+    }).sort((a, b) => {
+        const distA = parseFloat(a.distance.replace(/[^\d.]/g, '')) || 0;
+        const distB = parseFloat(b.distance.replace(/[^\d.]/g, '')) || 0;
+        return distA - distB;
     });
 
     // Handle viewing details
@@ -112,12 +160,18 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                     <StudentProfileScreen
                         onLogout={onLogout}
                         onViewSavedPlace={(pid) => setSelectedDetailId(pid)}
+                        isDarkMode={isDarkMode}
                     />
                 );
             case 'settings':
-                return <SettingsScreen />;
+                return (
+                    <SettingsScreen
+                        isDarkMode={isDarkMode}
+                        onToggleDarkMode={(val) => setIsDarkMode(val)}
+                    />
+                );
             case 'ai':
-                return <StudentAIScreen />;
+                return <StudentAIScreen isDarkMode={isDarkMode} />;
             case 'map':
                 return renderFullMapTab();
             case 'home':
@@ -129,46 +183,46 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
     // Full screen Map layout Tab
     const renderFullMapTab = () => {
         return (
-            <View style={styles.mapTabContainer}>
+            <View style={[styles.mapTabContainer, isDarkMode && { backgroundColor: '#1a1a1a' }]}>
                 {/* Map Illustration Background */}
-                <View style={styles.fullMapMock}>
-                    <Ionicons name="map" size={80} color={Theme.colors.dotInactive} />
-                    <Text style={styles.mapLabel}>Kandy Interactive Boarding Map</Text>
+                <View style={[styles.fullMapMock, isDarkMode && { backgroundColor: '#25352f' }]}>
+                    <Ionicons name="map" size={80} color={isDarkMode ? '#3a4b44' : Theme.colors.dotInactive} />
+                    <Text style={[styles.mapLabel, isDarkMode && { color: '#aaaaaa' }]}>Kandy Interactive Boarding Map</Text>
 
                     {/* Simulated price pins on the map */}
                     <TouchableOpacity
-                        style={[styles.mapPricingPin, { top: '30%', left: '20%' }]}
+                        style={[styles.mapPricingPin, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: '30%', left: '20%' }]}
                         onPress={() => setSelectedDetailId('2')}
                     >
-                        <Text style={styles.mapPinPriceText}>Rs 6.5k</Text>
+                        <Text style={[styles.mapPinPriceText, isDarkMode && { color: '#ffffff' }]}>Rs 6.5k</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.mapPricingPin, { top: '45%', left: '55%' }]}
+                        style={[styles.mapPricingPin, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: '45%', left: '55%' }]}
                         onPress={() => setSelectedDetailId('1')}
                     >
                         <Text style={[styles.mapPinPriceText, { backgroundColor: '#f43f5e', color: '#ffffff' }]}>Rs 8.5k (Sunrise)</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.mapPricingPin, { top: '25%', left: '70%' }]}
+                        style={[styles.mapPricingPin, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: '25%', left: '70%' }]}
                         onPress={() => setSelectedDetailId('3')}
                     >
-                        <Text style={styles.mapPinPriceText}>Rs 9.2k</Text>
+                        <Text style={[styles.mapPinPriceText, isDarkMode && { color: '#ffffff' }]}>Rs 9.2k</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.mapPricingPin, { top: '65%', left: '40%' }]}
+                        style={[styles.mapPricingPin, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: '65%', left: '40%' }]}
                         onPress={() => setSelectedDetailId('4')}
                     >
-                        <Text style={styles.mapPinPriceText}>Rs. 8.0k</Text>
+                        <Text style={[styles.mapPinPriceText, isDarkMode && { color: '#ffffff' }]}>Rs. 8.0k</Text>
                     </TouchableOpacity>
                 </View>
 
                 {/* Floating Map Info Bar overlay */}
-                <View style={styles.mapFloatingInfo}>
+                <View style={[styles.mapFloatingInfo, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2b2b2b' }]}>
                     <Ionicons name="information-circle" size={18} color={Theme.colors.primary} />
-                    <Text style={styles.mapFloatingInfoText}>Tap pins to view details of nearest boarding places</Text>
+                    <Text style={[styles.mapFloatingInfoText, isDarkMode && { color: '#ffffff' }]}>Tap pins to view details of nearest boarding places</Text>
                 </View>
             </View>
         );
@@ -177,18 +231,18 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
     // Standard Home tab component feed
     const renderHomeTab = () => {
         return (
-            <ScrollView style={styles.feedScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView style={[styles.feedScroll, isDarkMode && { backgroundColor: '#121212' }]} showsVerticalScrollIndicator={false}>
                 {/* Green Gradient Slogan Header Banner */}
-                <View style={styles.greenBannerCard}>
+                <View style={[styles.greenBannerCard, isDarkMode && { backgroundColor: '#1a1a1a', borderWidth: 1, borderColor: '#2b2b2b' }]}>
                     <Text style={styles.locationInfo}><Feather name="map-pin" size={12} color="#ffffff" /> Kandy, Sri Lanka</Text>
                     <Text style={styles.mainTitle}>Find Your Perfect Boarding Place</Text>
                     <Text style={styles.subtextSlogan}>Trusted by 4,200+ students across Sri Lanka</Text>
 
                     {/* Search Field Box */}
-                    <View style={styles.searchRow}>
+                    <View style={[styles.searchRow, isDarkMode && { backgroundColor: '#2d2d2d' }]}>
                         <Ionicons name="search" size={18} color={Theme.colors.textMuted} style={styles.searchIcon} />
                         <TextInput
-                            style={styles.searchInput}
+                            style={[styles.searchInput, isDarkMode && { color: '#ffffff' }]}
                             placeholder="Search by area, university..."
                             placeholderTextColor={Theme.colors.textPlaceholder}
                             value={searchQuery}
@@ -198,19 +252,19 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                 </View>
 
                 {/* Verification counters banner */}
-                <View style={styles.statsCard}>
+                <View style={[styles.statsCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
                     <View style={styles.statColumn}>
-                        <Text style={styles.statNumber}>1,240+</Text>
+                        <Text style={[styles.statNumber, isDarkMode && { color: '#ffffff' }]}>1,240+</Text>
                         <Text style={styles.statName}>Listings</Text>
                     </View>
-                    <View style={styles.statDivide} />
+                    <View style={[styles.statDivide, isDarkMode && { backgroundColor: '#2b2b2b' }]} />
                     <View style={styles.statColumn}>
-                        <Text style={styles.statNumber}>4,200+</Text>
+                        <Text style={[styles.statNumber, isDarkMode && { color: '#ffffff' }]}>4,200+</Text>
                         <Text style={styles.statName}>Students</Text>
                     </View>
-                    <View style={styles.statDivide} />
+                    <View style={[styles.statDivide, isDarkMode && { backgroundColor: '#2b2b2b' }]} />
                     <View style={styles.statColumn}>
-                        <Text style={styles.statNumber}>98%</Text>
+                        <Text style={[styles.statNumber, isDarkMode && { color: '#ffffff' }]}>98%</Text>
                         <Text style={styles.statName}>Verified</Text>
                     </View>
                 </View>
@@ -226,6 +280,7 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                             key={cat}
                             style={[
                                 styles.filterBadge,
+                                isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2b2b2b' },
                                 selectedFilterCategory === cat ? styles.filterBadgeActive : null
                             ]}
                             onPress={() => setSelectedFilterCategory(cat)}
@@ -242,6 +297,7 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                             />
                             <Text style={[
                                 styles.filterBadgeText,
+                                isDarkMode && { color: '#aaaaaa' },
                                 selectedFilterCategory === cat ? styles.filterTextActive : null
                             ]}>{cat}</Text>
                         </TouchableOpacity>
@@ -250,27 +306,27 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
 
                 {/* Near You Mini Map widget */}
                 <View style={styles.sectionHeaderRow}>
-                    <Text style={styles.sectionHeading}>Near You</Text>
+                    <Text style={[styles.sectionHeading, isDarkMode && { color: '#ffffff' }]}>Near You</Text>
                     <TouchableOpacity onPress={() => setActiveTab('map')}>
                         <Text style={styles.linkText}>View Map ›</Text>
                     </TouchableOpacity>
                 </View>
 
-                <View style={styles.miniMapCard}>
+                <View style={[styles.miniMapCard, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2b2b2b' }]}>
                     {/* Simulated mini map with pin markers */}
-                    <View style={styles.miniMapImageMock}>
-                        <Feather name="map" size={24} color={Theme.colors.dotInactive} />
-                        <Text style={styles.miniMapSubtitle}>Kandy, Sri Lanka</Text>
+                    <View style={[styles.miniMapImageMock, isDarkMode && { backgroundColor: '#25352f' }]}>
+                        <Feather name="map" size={24} color={isDarkMode ? '#3a4b44' : Theme.colors.dotInactive} />
+                        <Text style={[styles.miniMapSubtitle, isDarkMode && { color: '#888888' }]}>Kandy, Sri Lanka</Text>
 
                         {/* Position simulated pills */}
-                        <View style={[styles.miniMapPriceTag, { top: 20, left: 30 }]}>
-                            <Text style={styles.miniMapTagText}>Rs. 9.2k</Text>
+                        <View style={[styles.miniMapPriceTag, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: 20, left: 30 }]}>
+                            <Text style={[styles.miniMapTagText, isDarkMode && { color: '#ffffff' }]}>Rs. 9.2k</Text>
                         </View>
-                        <View style={[styles.miniMapPriceTag, { top: 50, left: 100 }]}>
-                            <Text style={styles.miniMapTagText}>Rs. 6.5k</Text>
+                        <View style={[styles.miniMapPriceTag, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: 50, left: 100 }]}>
+                            <Text style={[styles.miniMapTagText, isDarkMode && { color: '#ffffff' }]}>Rs. 6.5k</Text>
                         </View>
-                        <View style={[styles.miniMapPriceTag, { top: 30, left: 180 }]}>
-                            <Text style={styles.miniMapTagText}>Rs. 8.5k</Text>
+                        <View style={[styles.miniMapPriceTag, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: 30, left: 180 }]}>
+                            <Text style={[styles.miniMapTagText, isDarkMode && { color: '#ffffff' }]}>Rs. 8.5k</Text>
                         </View>
                         <View style={[styles.miniMapPriceTag, { top: 60, left: 220, backgroundColor: '#f43f5e' }]}>
                             <Text style={[styles.miniMapTagText, { color: '#ffffff' }]}>Rs. 7.0k</Text>
@@ -280,10 +336,10 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
 
                 {/* Listings feed */}
                 <View style={styles.sectionHeaderRow}>
-                    <Text style={styles.sectionHeading}>Available Boardings <Text style={styles.resultsCount}>({filteredPlaces.length})</Text></Text>
-                    <TouchableOpacity style={styles.filterButton} onPress={() => Alert.alert('Filter', 'Filter sheet options')}>
-                        <Ionicons name="options-outline" size={14} color={Theme.colors.textDark} style={{ marginRight: 4 }} />
-                        <Text style={styles.filterBtnText}>Filter</Text>
+                    <Text style={[styles.sectionHeading, isDarkMode && { color: '#ffffff' }]}>Available Boardings <Text style={styles.resultsCount}>({filteredPlaces.length})</Text></Text>
+                    <TouchableOpacity style={[styles.filterButton, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2b2b2b' }]} onPress={() => Alert.alert('Filter', 'Filter sheet options')}>
+                        <Ionicons name="options-outline" size={14} color={isDarkMode ? '#ffffff' : Theme.colors.textDark} style={{ marginRight: 4 }} />
+                        <Text style={[styles.filterBtnText, isDarkMode && { color: '#ffffff' }]}>Filter</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -295,12 +351,12 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                         return (
                             <TouchableOpacity
                                 key={place.id}
-                                style={[styles.boardingCard, { width: (width - 44) / 2 }]}
+                                style={[styles.boardingCard, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2b2b2b' }, { width: (width - 44) / 2 }]}
                                 onPress={() => setSelectedDetailId(place.id)}
                                 activeOpacity={0.9}
                             >
                                 {/* Thumbnail Picture Box */}
-                                <View style={styles.cardImageMock}>
+                                <View style={[styles.cardImageMock, isDarkMode && { backgroundColor: '#2d2d2d' }]}>
                                     <Ionicons name="home-outline" size={32} color={Theme.colors.primary} />
 
                                     {/* Gender Tag absolute positioned */}
@@ -309,20 +365,20 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                                     </View>
 
                                     {/* Save heart icon floating */}
-                                    <TouchableOpacity style={styles.cardHeartIcon} onPress={() => Alert.alert('Saved', `${place.name} added to favorites.`)}>
-                                        <Ionicons name="heart-outline" size={14} color={Theme.colors.textDark} />
+                                    <TouchableOpacity style={[styles.cardHeartIcon, isDarkMode && { backgroundColor: '#1e1e1e' }]} onPress={() => Alert.alert('Saved', `${place.name} added to favorites.`)}>
+                                        <Ionicons name="heart-outline" size={14} color={isDarkMode ? '#ffffff' : Theme.colors.textDark} />
                                     </TouchableOpacity>
                                 </View>
 
                                 {/* Texts */}
                                 <View style={styles.cardInfoPadding}>
                                     <View style={styles.cardTitleRating}>
-                                        <Text style={styles.cardTitle} numberOfLines={2}>{place.name}</Text>
+                                        <Text style={[styles.cardTitle, isDarkMode && { color: '#ffffff' }]} numberOfLines={2}>{place.name}</Text>
                                     </View>
 
                                     <View style={styles.ratingInfoRow}>
                                         <Ionicons name="star" size={12} color="#fca5a5" />
-                                        <Text style={styles.cardRatingLabel}>{place.rating}</Text>
+                                        <Text style={[styles.cardRatingLabel, isDarkMode && { color: '#ffffff' }]}>{place.rating}</Text>
                                     </View>
 
                                     <Text style={styles.cardDistance}><Feather name="map-pin" size={10} /> {place.address} ({place.distance})</Text>
@@ -330,13 +386,13 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                                     {/* Features mini pills */}
                                     <View style={styles.cardPillRow}>
                                         {place.features.slice(0, 2).map((feat, fidx) => (
-                                            <View key={fidx} style={styles.descPill}>
-                                                <Text style={styles.descPillText}>{feat}</Text>
+                                            <View key={fidx} style={[styles.descPill, isDarkMode && { backgroundColor: '#14532d' }]}>
+                                                <Text style={[styles.descPillText, isDarkMode && { color: '#ffffff' }]}>{feat}</Text>
                                             </View>
                                         ))}
                                         {place.extraFeatureCount > 0 && (
-                                            <View style={styles.descPill}>
-                                                <Text style={styles.descPillText}>+{place.extraFeatureCount}</Text>
+                                            <View style={[styles.descPill, isDarkMode && { backgroundColor: '#14532d' }]}>
+                                                <Text style={[styles.descPillText, isDarkMode && { color: '#ffffff' }]}>+{place.extraFeatureCount}</Text>
                                             </View>
                                         )}
                                     </View>
@@ -371,24 +427,40 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
     };
 
     return (
-        <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
+        <SafeAreaView style={[styles.safeContainer, isDarkMode && { backgroundColor: '#121212' }]} edges={['top', 'left', 'right']}>
             {/* Top Toolbar Header */}
-            <View style={styles.topToolbar}>
+            <View style={[styles.topToolbar, isDarkMode && { backgroundColor: '#1a1a1a', borderBottomColor: '#2b2b2b' }]}>
                 <View style={styles.logoRow}>
-                    <View style={styles.brandIcon}>
+                    <View style={[styles.brandIcon, isDarkMode && { backgroundColor: '#156a37' }]}>
                         <Ionicons name="home" size={14} color="#ffffff" />
                     </View>
-                    <Text style={styles.brandText}>UniStay</Text>
+                    <Text style={[styles.brandText, isDarkMode && { color: '#ffffff' }]}>UniStay</Text>
                 </View>
 
                 <View style={styles.headerActionIcons}>
-                    <TouchableOpacity style={styles.toolbarIcon} onPress={() => Alert.alert('Appearance', 'Toggled Appearance')}>
-                        <Ionicons name="moon-outline" size={18} color={Theme.colors.textDark} />
+                    {/* Appearance Switch */}
+                    <TouchableOpacity
+                        style={[styles.toolbarIcon, isDarkMode && { backgroundColor: '#2d2d2d' }]}
+                        onPress={() => setIsDarkMode(!isDarkMode)}
+                    >
+                        <Ionicons
+                            name={isDarkMode ? 'sunny-outline' : 'moon-outline'}
+                            size={18}
+                            color={isDarkMode ? '#ffffff' : Theme.colors.textDark}
+                        />
                     </TouchableOpacity>
 
-                    <TouchableOpacity style={styles.toolbarIcon} onPress={() => Alert.alert('Notifications', 'No new notifications.')}>
-                        <Ionicons name="notifications-outline" size={18} color={Theme.colors.textDark} />
-                        <View style={styles.toolbarNotificationDot} />
+                    {/* Notifications Bell */}
+                    <TouchableOpacity
+                        style={[styles.toolbarIcon, isDarkMode && { backgroundColor: '#2d2d2d' }]}
+                        onPress={() => setNotifModalVisible(true)}
+                    >
+                        <Ionicons
+                            name="notifications-outline"
+                            size={18}
+                            color={isDarkMode ? '#ffffff' : Theme.colors.textDark}
+                        />
+                        {unreadNotificationsCount > 0 && <View style={[styles.toolbarNotificationDot, { backgroundColor: '#ef4444' }]} />}
                     </TouchableOpacity>
                 </View>
             </View>
@@ -399,50 +471,271 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
             </View>
 
             {/* Bottom Tab navigation navigation bar */}
-            <View style={styles.bottomTabBar}>
+            <View style={[styles.bottomTabBar, isDarkMode && { backgroundColor: '#1a1a1a', borderTopColor: '#2b2b2b' }]}>
                 <TouchableOpacity
                     style={styles.tabButton}
                     onPress={() => { setActiveTab('home'); setSelectedDetailId(null); }}
                 >
-                    <Ionicons name={activeTab === 'home' ? 'home' : 'home-outline'} size={20} color={activeTab === 'home' ? Theme.colors.primary : Theme.colors.textMuted} />
-                    <Text style={[styles.tabLabel, activeTab === 'home' && styles.tabLabelActive]}>Home</Text>
+                    <Ionicons
+                        name={activeTab === 'home' ? 'home' : 'home-outline'}
+                        size={20}
+                        color={activeTab === 'home' ? Theme.colors.primary : isDarkMode ? '#888888' : Theme.colors.textMuted}
+                    />
+                    <Text style={[
+                        styles.tabLabel,
+                        isDarkMode && { color: '#888888' },
+                        activeTab === 'home' && [styles.tabLabelActive, isDarkMode && { color: '#ffffff' }]
+                    ]}>
+                        Home
+                    </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                     style={styles.tabButton}
                     onPress={() => { setActiveTab('map'); setSelectedDetailId(null); }}
                 >
-                    <Ionicons name={activeTab === 'map' ? 'map' : 'map-outline'} size={20} color={activeTab === 'map' ? Theme.colors.primary : Theme.colors.textMuted} />
-                    <Text style={[styles.tabLabel, activeTab === 'map' && styles.tabLabelActive]}>Map</Text>
+                    <Ionicons
+                        name={activeTab === 'map' ? 'map' : 'map-outline'}
+                        size={20}
+                        color={activeTab === 'map' ? Theme.colors.primary : isDarkMode ? '#888888' : Theme.colors.textMuted}
+                    />
+                    <Text style={[
+                        styles.tabLabel,
+                        isDarkMode && { color: '#888888' },
+                        activeTab === 'map' && [styles.tabLabelActive, isDarkMode && { color: '#ffffff' }]
+                    ]}>
+                        Map
+                    </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                     style={styles.tabButton}
                     onPress={() => { setActiveTab('ai'); setSelectedDetailId(null); }}
                 >
-                    <Ionicons name={activeTab === 'ai' ? 'logo-android' : 'chatbox-outline'} size={20} color={activeTab === 'ai' ? Theme.colors.primary : Theme.colors.textMuted} />
-                    <Text style={[styles.tabLabel, activeTab === 'ai' && styles.tabLabelActive]}>AI</Text>
+                    <Ionicons
+                        name={activeTab === 'ai' ? 'logo-android' : 'chatbox-outline'}
+                        size={20}
+                        color={activeTab === 'ai' ? Theme.colors.primary : isDarkMode ? '#888888' : Theme.colors.textMuted}
+                    />
+                    <Text style={[
+                        styles.tabLabel,
+                        isDarkMode && { color: '#888888' },
+                        activeTab === 'ai' && [styles.tabLabelActive, isDarkMode && { color: '#ffffff' }]
+                    ]}>
+                        AI
+                    </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                     style={styles.tabButton}
                     onPress={() => { setActiveTab('profile'); setSelectedDetailId(null); }}
                 >
-                    <Ionicons name={activeTab === 'profile' ? 'person' : 'person-outline'} size={20} color={activeTab === 'profile' ? Theme.colors.primary : Theme.colors.textMuted} />
-                    <Text style={[styles.tabLabel, activeTab === 'profile' && styles.tabLabelActive]}>Profile</Text>
+                    <Ionicons
+                        name={activeTab === 'profile' ? 'person' : 'person-outline'}
+                        size={20}
+                        color={activeTab === 'profile' ? Theme.colors.primary : isDarkMode ? '#888888' : Theme.colors.textMuted}
+                    />
+                    <Text style={[
+                        styles.tabLabel,
+                        isDarkMode && { color: '#888888' },
+                        activeTab === 'profile' && [styles.tabLabelActive, isDarkMode && { color: '#ffffff' }]
+                    ]}>
+                        Profile
+                    </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                     style={styles.tabButton}
                     onPress={() => { setActiveTab('settings'); setSelectedDetailId(null); }}
                 >
-                    <Ionicons name={activeTab === 'settings' ? 'settings' : 'settings-outline'} size={20} color={activeTab === 'settings' ? Theme.colors.primary : Theme.colors.textMuted} />
-                    <Text style={[styles.tabLabel, activeTab === 'settings' && styles.tabLabelActive]}>Settings</Text>
+                    <Ionicons
+                        name={activeTab === 'settings' ? 'settings' : 'settings-outline'}
+                        size={20}
+                        color={activeTab === 'settings' ? Theme.colors.primary : isDarkMode ? '#888888' : Theme.colors.textMuted}
+                    />
+                    <Text style={[
+                        styles.tabLabel,
+                        isDarkMode && { color: '#888888' },
+                        activeTab === 'settings' && [styles.tabLabelActive, isDarkMode && { color: '#ffffff' }]
+                    ]}>
+                        Settings
+                    </Text>
                 </TouchableOpacity>
             </View>
+
+            {/* Notifications Modal Center */}
+            <Modal
+                animationType="slide"
+                transparent={true}
+                visible={notifModalVisible}
+                onRequestClose={() => setNotifModalVisible(false)}
+            >
+                <View style={[notifStyles.modalOverlay, isDarkMode && { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
+                    <View style={[notifStyles.modalContent, isDarkMode && { backgroundColor: '#1e1e1e' }]}>
+                        {/* Header */}
+                        <View style={[notifStyles.modalHeader, isDarkMode && { borderBottomColor: '#2b2b2b' }]}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <Ionicons name="notifications" size={20} color={isDarkMode ? '#ffffff' : Theme.colors.textDark} style={{ marginRight: 6 }} />
+                                <Text style={[notifStyles.modalHeaderTitle, isDarkMode && { color: '#ffffff' }]}>Notifications</Text>
+                            </View>
+                            <TouchableOpacity onPress={() => setNotifModalVisible(false)}>
+                                <Ionicons name="close" size={24} color={isDarkMode ? '#ffffff' : Theme.colors.textDark} />
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* List */}
+                        <ScrollView style={notifStyles.modalScroll} showsVerticalScrollIndicator={false}>
+                            {notifications.length === 0 ? (
+                                <View style={notifStyles.emptyNotifCard}>
+                                    <Ionicons name="notifications-off-outline" size={40} color={Theme.colors.dotInactive} />
+                                    <Text style={[notifStyles.emptyNotifText, isDarkMode && { color: '#888888' }]}>No notifications yet.</Text>
+                                </View>
+                            ) : (
+                                notifications.map((notif) => (
+                                    <View key={notif.id} style={[notifStyles.notifCard, isDarkMode && { backgroundColor: '#2d2d2d', borderColor: '#3d3d3d' }, !notif.read && notifStyles.unreadNotifBorder]}>
+                                        <View style={notifStyles.notifHeadRow}>
+                                            <Text style={[notifStyles.notifTitle, isDarkMode && { color: '#ffffff' }]}>{notif.title}</Text>
+                                            <Text style={notifStyles.notifTime}>{notif.time}</Text>
+                                        </View>
+                                        <Text style={[notifStyles.notifBody, isDarkMode && { color: '#aaaaaa' }]}>{notif.body}</Text>
+                                    </View>
+                                ))
+                            )}
+                        </ScrollView>
+
+                        {/* Actions */}
+                        {notifications.length > 0 && (
+                            <View style={notifStyles.modalActionRow}>
+                                <TouchableOpacity style={[notifStyles.markReadBtn, isDarkMode && { borderColor: '#444444' }]} onPress={handleMarkAllNotificationsRead}>
+                                    <Text style={[notifStyles.markReadBtnText, isDarkMode && { color: '#ffffff' }]}>Mark all as read</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={notifStyles.clearBtn} onPress={handleClearNotifications}>
+                                    <Text style={notifStyles.clearBtnText}>Clear all</Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 }
+
+// Extra Notification styles helper
+const notifStyles = StyleSheet.create({
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.4)',
+        justifyContent: 'flex-end',
+    },
+    modalContent: {
+        backgroundColor: '#ffffff',
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        padding: 20,
+        height: 480,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        borderBottomWidth: 1,
+        borderBottomColor: '#f1f5f2',
+        paddingBottom: 14,
+        marginBottom: 14,
+    },
+    modalHeaderTitle: {
+        fontFamily: Theme.fonts.heading,
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: Theme.colors.textDark,
+    },
+    modalScroll: {
+        flex: 1,
+    },
+    emptyNotifCard: {
+        paddingVertical: 60,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    emptyNotifText: {
+        fontFamily: Theme.fonts.body,
+        fontSize: 12,
+        color: Theme.colors.textMuted,
+        marginTop: 10,
+    },
+    notifCard: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: Theme.colors.borderLight,
+        borderRadius: 14,
+        padding: 12,
+        marginBottom: 10,
+    },
+    unreadNotifBorder: {
+        borderColor: '#93c5fd',
+        borderLeftWidth: 4,
+    },
+    notifHeadRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    notifTitle: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 13,
+        fontWeight: '600',
+        color: Theme.colors.textDark,
+        flex: 1,
+        paddingRight: 6,
+    },
+    notifTime: {
+        fontFamily: Theme.fonts.body,
+        fontSize: 9,
+        color: Theme.colors.textMuted,
+    },
+    notifBody: {
+        fontFamily: Theme.fonts.body,
+        fontSize: 11,
+        color: Theme.colors.textMuted,
+        marginTop: 4,
+        lineHeight: 15,
+    },
+    modalActionRow: {
+        flexDirection: 'row',
+        marginTop: 14,
+        paddingTop: 10,
+    },
+    markReadBtn: {
+        flex: 1,
+        height: 38,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: Theme.colors.borderLight,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 10,
+    },
+    markReadBtnText: {
+        fontFamily: Theme.fonts.bodyMedium,
+        fontSize: 12,
+        color: Theme.colors.textDark,
+        fontWeight: '600',
+    },
+    clearBtn: {
+        flex: 1,
+        height: 38,
+        backgroundColor: '#fee2e2',
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    clearBtnText: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 12,
+        color: '#dc2626',
+    },
+});
 
 const styles = StyleSheet.create({
     safeContainer: {

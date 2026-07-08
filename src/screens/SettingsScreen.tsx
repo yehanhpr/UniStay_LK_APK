@@ -15,49 +15,54 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 
-export default function SettingsScreen() {
+interface SettingsScreenProps {
+    isDarkMode?: boolean;
+    onToggleDarkMode?: (value: boolean) => void;
+}
+
+export default function SettingsScreen({ isDarkMode = false, onToggleDarkMode }: SettingsScreenProps) {
     // Interactive state for all toggles
-    const [darkMode, setDarkMode] = useState(false);
     const [pushNotifications, setPushNotifications] = useState(true);
     const [emailAlerts, setEmailAlerts] = useState(false);
     const [locationAccess, setLocationAccess] = useState(true);
 
     return (
-        <SafeAreaView style={styles.container} edges={['bottom']}>
+        <SafeAreaView style={[styles.container, isDarkMode && { backgroundColor: '#121212' }]} edges={['bottom']}>
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 {/* Title Section */}
                 <View style={styles.titleSection}>
-                    <Text style={styles.screenTitle}>Settings</Text>
-                    <Text style={styles.screenSub}>Manage your preferences</Text>
+                    <Text style={[styles.screenTitle, isDarkMode && { color: '#ffffff' }]}>Settings</Text>
+                    <Text style={[styles.screenSub, isDarkMode && { color: '#888888' }]}>Manage your preferences</Text>
                 </View>
 
                 {/* Section Appearance */}
-                <Text style={styles.groupLabel}>APPEARANCE</Text>
-                <View style={styles.settingCard}>
-                    <View style={styles.rowItem}>
+                <Text style={[styles.groupLabel, isDarkMode && { color: '#888888' }]}>APPEARANCE</Text>
+                <View style={[styles.settingCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
+                    <View style={[styles.rowItem, isDarkMode && { borderBottomColor: '#2b2b2b' }]}>
                         <View style={styles.rowLeft}>
-                            <Text style={styles.rowTitle}>Dark Mode</Text>
-                            <Text style={styles.rowDesc}>Switch to dark theme</Text>
+                            <Text style={[styles.rowTitle, isDarkMode && { color: '#ffffff' }]}>Dark Mode</Text>
+                            <Text style={[styles.rowDesc, isDarkMode && { color: '#888888' }]}>Switch to dark theme</Text>
                         </View>
                         <Switch
                             trackColor={{ false: '#d1d5db', true: '#b2d8c3' }}
-                            thumbColor={darkMode ? Theme.colors.primary : '#f4f3f4'}
-                            onValueChange={() => {
-                                setDarkMode(!darkMode);
-                                Alert.alert('Dark Mode', 'This theme preference will be applied locally.');
+                            thumbColor={isDarkMode ? Theme.colors.primary : '#f4f3f4'}
+                            onValueChange={(val) => {
+                                if (onToggleDarkMode) {
+                                    onToggleDarkMode(val);
+                                }
                             }}
-                            value={darkMode}
+                            value={isDarkMode}
                         />
                     </View>
                 </View>
 
                 {/* Section Notifications */}
-                <Text style={styles.groupLabel}>NOTIFICATIONS</Text>
-                <View style={styles.settingCard}>
-                    <View style={styles.rowItem}>
+                <Text style={[styles.groupLabel, isDarkMode && { color: '#888888' }]}>NOTIFICATIONS</Text>
+                <View style={[styles.settingCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
+                    <View style={[styles.rowItem, isDarkMode && { borderBottomColor: '#2b2b2b' }]}>
                         <View style={styles.rowLeft}>
-                            <Text style={styles.rowTitle}>Push Notifications</Text>
-                            <Text style={styles.rowDesc}>New listings & updates</Text>
+                            <Text style={[styles.rowTitle, isDarkMode && { color: '#ffffff' }]}>Push Notifications</Text>
+                            <Text style={[styles.rowDesc, isDarkMode && { color: '#888888' }]}>New listings & updates</Text>
                         </View>
                         <Switch
                             trackColor={{ false: '#d1d5db', true: '#b2d8c3' }}
@@ -67,10 +72,10 @@ export default function SettingsScreen() {
                         />
                     </View>
 
-                    <View style={[styles.rowItem, { borderBottomWidth: 0, marginTop: 10 }]}>
+                    <View style={[styles.rowItem, isDarkMode && { borderBottomColor: '#2b2b2b' }, { borderBottomWidth: 0, marginTop: 10 }]}>
                         <View style={styles.rowLeft}>
-                            <Text style={styles.rowTitle}>Email Alerts</Text>
-                            <Text style={styles.rowDesc}>Listings matching your criteria</Text>
+                            <Text style={[styles.rowTitle, isDarkMode && { color: '#ffffff' }]}>Email Alerts</Text>
+                            <Text style={[styles.rowDesc, isDarkMode && { color: '#888888' }]}>Listings matching your criteria</Text>
                         </View>
                         <Switch
                             trackColor={{ false: '#d1d5db', true: '#b2d8c3' }}
@@ -82,12 +87,12 @@ export default function SettingsScreen() {
                 </View>
 
                 {/* Section Privacy */}
-                <Text style={styles.groupLabel}>PRIVACY & LOCATION</Text>
-                <View style={styles.settingCard}>
-                    <View style={styles.rowItem}>
+                <Text style={[styles.groupLabel, isDarkMode && { color: '#888888' }]}>PRIVACY & LOCATION</Text>
+                <View style={[styles.settingCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
+                    <View style={[styles.rowItem, isDarkMode && { borderBottomColor: '#2b2b2b' }]}>
                         <View style={styles.rowLeft}>
-                            <Text style={styles.rowTitle}>Location Access</Text>
-                            <Text style={styles.rowDesc}>Find nearby boardings</Text>
+                            <Text style={[styles.rowTitle, isDarkMode && { color: '#ffffff' }]}>Location Access</Text>
+                            <Text style={[styles.rowDesc, isDarkMode && { color: '#888888' }]}>Find nearby boardings</Text>
                         </View>
                         <Switch
                             trackColor={{ false: '#d1d5db', true: '#b2d8c3' }}
@@ -99,56 +104,56 @@ export default function SettingsScreen() {
                 </View>
 
                 {/* Language Dropdown Select */}
-                <Text style={styles.groupLabel}>LANGUAGE</Text>
-                <View style={styles.settingCard}>
+                <Text style={[styles.groupLabel, isDarkMode && { color: '#888888' }]}>LANGUAGE</Text>
+                <View style={[styles.settingCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
                     <TouchableOpacity
                         style={styles.rowItemDropdown}
                         onPress={() => Alert.alert('App Language', 'Available languages: English, Sinhalese, Tamil.')}
                     >
                         <View style={styles.rowLeft}>
-                            <Text style={styles.rowTitle}>App Language</Text>
-                            <Text style={styles.rowDesc}>English</Text>
+                            <Text style={[styles.rowTitle, isDarkMode && { color: '#ffffff' }]}>App Language</Text>
+                            <Text style={[styles.rowDesc, isDarkMode && { color: '#888888' }]}>English</Text>
                         </View>
-                        <View style={styles.dropdownBadge}>
-                            <Text style={styles.dropdownText}>English</Text>
+                        <View style={[styles.dropdownBadge, isDarkMode && { backgroundColor: '#2d2d2d', borderColor: '#3d3d3d' }]}>
+                            <Text style={[styles.dropdownText, isDarkMode && { color: '#ffffff' }]}>English</Text>
                             <Ionicons name="chevron-down" size={14} color={Theme.colors.textMuted} style={{ marginLeft: 4 }} />
                         </View>
                     </TouchableOpacity>
                 </View>
 
                 {/* Section Account Verification */}
-                <Text style={styles.groupLabel}>ACCOUNT</Text>
-                <View style={styles.settingCard}>
+                <Text style={[styles.groupLabel, isDarkMode && { color: '#888888' }]}>ACCOUNT</Text>
+                <View style={[styles.settingCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
                     <TouchableOpacity
-                        style={styles.rowItem}
+                        style={[styles.rowItem, isDarkMode && { borderBottomColor: '#2b2b2b' }]}
                         onPress={() => Alert.alert('Change Password', 'An email link will be sent to reset your password.')}
                     >
                         <View style={{ flex: 1 }}>
-                            <Text style={styles.rowTitle}>Change Password</Text>
-                            <Text style={styles.rowDesc}>Update your password</Text>
+                            <Text style={[styles.rowTitle, isDarkMode && { color: '#ffffff' }]}>Change Password</Text>
+                            <Text style={[styles.rowDesc, isDarkMode && { color: '#888888' }]}>Update your password</Text>
                         </View>
                         <Ionicons name="chevron-forward" size={18} color={Theme.colors.textMuted} />
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.rowItem, { borderBottomWidth: 0, marginTop: 10 }]}
+                        style={[styles.rowItem, isDarkMode && { borderBottomColor: '#2b2b2b' }, { borderBottomWidth: 0, marginTop: 10 }]}
                         onPress={() => Alert.alert('Delete Account', 'Are you sure you want to permanently delete your account?', [
                             { text: 'Cancel', style: 'cancel' },
                             { text: 'Delete', style: 'destructive', onPress: () => { } }
                         ])}
                     >
                         <View style={{ flex: 1 }}>
-                            <Text style={styles.rowTitle}>Delete Account</Text>
-                            <Text style={styles.rowDesc}>Permanently remove account</Text>
+                            <Text style={[styles.rowTitle, isDarkMode && { color: '#ffffff' }]}>Delete Account</Text>
+                            <Text style={[styles.rowDesc, isDarkMode && { color: '#888888' }]}>Permanently remove account</Text>
                         </View>
                         <Ionicons name="chevron-forward" size={18} color="#dc2626" />
                     </TouchableOpacity>
                 </View>
 
                 {/* App Version Info Card Footer */}
-                <View style={styles.infoBanner}>
-                    <Text style={styles.infoTitle}>UniStay v1.0.0</Text>
-                    <Text style={styles.infoSubtitle}>Made for Sri Lankan university students</Text>
+                <View style={[styles.infoBanner, isDarkMode && { backgroundColor: '#143323', borderColor: '#1b5a3a' }]}>
+                    <Text style={[styles.infoTitle, isDarkMode && { color: '#ffffff' }]}>UniStay v1.0.0</Text>
+                    <Text style={[styles.infoSubtitle, isDarkMode && { color: '#a3bfae' }]}>Made for Sri Lankan university students</Text>
                 </View>
             </ScrollView>
         </SafeAreaView>

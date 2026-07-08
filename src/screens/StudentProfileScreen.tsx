@@ -18,9 +18,10 @@ const { width } = Dimensions.get('window');
 interface StudentProfileScreenProps {
     onLogout: () => void;
     onViewSavedPlace: (placeId: string) => void;
+    isDarkMode: boolean;
 }
 
-export default function StudentProfileScreen({ onLogout, onViewSavedPlace }: StudentProfileScreenProps) {
+export default function StudentProfileScreen({ onLogout, onViewSavedPlace, isDarkMode }: StudentProfileScreenProps) {
 
     const savedPlaces = [
         {
@@ -38,56 +39,56 @@ export default function StudentProfileScreen({ onLogout, onViewSavedPlace }: Stu
     ];
 
     return (
-        <SafeAreaView style={styles.container} edges={['bottom']}>
+        <SafeAreaView style={[styles.container, isDarkMode && { backgroundColor: '#121212' }]} edges={['bottom']}>
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 {/* Profile Header Block */}
                 <View style={styles.profileHeaderCard}>
                     {/* Top Green Background Shape Block */}
-                    <View style={styles.greenBannerShape} />
+                    <View style={[styles.greenBannerShape, isDarkMode && { backgroundColor: '#14532d' }]} />
 
                     <View style={styles.headerInfoRow}>
                         {/* Avatar */}
-                        <View style={styles.avatarWrapper}>
-                            <View style={styles.avatarMain}>
+                        <View style={[styles.avatarWrapper, isDarkMode && { backgroundColor: '#1e1e1e' }]}>
+                            <View style={[styles.avatarMain, isDarkMode && { backgroundColor: '#2d2d2d' }]}>
                                 <Ionicons name="person" size={54} color={Theme.colors.primary} />
                             </View>
                         </View>
 
                         <View style={styles.nameBlock}>
-                            <Text style={styles.profileName}>Kasun Perera</Text>
-                            <View style={styles.roleBadge}>
-                                <Text style={styles.roleText}>Student</Text>
+                            <Text style={[styles.profileName, isDarkMode && { color: '#ffffff' }]}>Kasun Perera</Text>
+                            <View style={[styles.roleBadge, isDarkMode && { backgroundColor: '#2d2d2d' }]}>
+                                <Text style={[styles.roleText, isDarkMode && { color: '#888888' }]}>Student</Text>
                             </View>
                         </View>
                     </View>
                 </View>
 
                 {/* College Info Card */}
-                <View style={styles.infoCard}>
-                    <Text style={styles.cardSectionTitle}>University</Text>
-                    <Text style={styles.universityName}>University of Peradeniya</Text>
-                    <Text style={styles.universityFaculty}>Faculty of Engineering · Year 2</Text>
+                <View style={[styles.infoCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
+                    <Text style={[styles.cardSectionTitle, isDarkMode && { color: '#ffffff' }]}>University</Text>
+                    <Text style={[styles.universityName, isDarkMode && { color: '#ffffff' }]}>University of Peradeniya</Text>
+                    <Text style={[styles.universityFaculty, isDarkMode && { color: '#aaaaaa' }]}>Faculty of Engineering · Year 2</Text>
                 </View>
 
                 {/* Saved Places Card */}
-                <View style={styles.infoCard}>
-                    <View style={styles.savedPlacesHeader}>
+                <View style={[styles.infoCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
+                    <View style={[styles.savedPlacesHeader, isDarkMode && { borderBottomColor: '#2b2b2b' }]}>
                         <Ionicons name="heart" size={20} color="#f43f5e" />
-                        <Text style={styles.savedPlacesTitle}>Saved Places <Text style={styles.savedCount}>({savedPlaces.length})</Text></Text>
+                        <Text style={[styles.savedPlacesTitle, isDarkMode && { color: '#ffffff' }]}>Saved Places <Text style={styles.savedCount}>({savedPlaces.length})</Text></Text>
                     </View>
 
                     {savedPlaces.map((place) => (
                         <TouchableOpacity
                             key={place.id}
-                            style={styles.savedItemRow}
+                            style={[styles.savedItemRow, isDarkMode && { borderBottomColor: '#2b2b2b' }]}
                             onPress={() => onViewSavedPlace(place.id)}
                             activeOpacity={0.7}
                         >
-                            <View style={styles.savedImageMock}>
+                            <View style={[styles.savedImageMock, isDarkMode && { backgroundColor: '#14532d' }]}>
                                 <Ionicons name={place.imagePlaceholderIcon} size={22} color={Theme.colors.primary} />
                             </View>
                             <View style={styles.savedTexts}>
-                                <Text style={styles.savedName}>{place.name}</Text>
+                                <Text style={[styles.savedName, isDarkMode && { color: '#ffffff' }]}>{place.name}</Text>
                                 <Text style={styles.savedPrice}>{place.price}</Text>
                             </View>
                             <Ionicons name="chevron-forward" size={16} color={Theme.colors.textMuted} />
@@ -96,15 +97,15 @@ export default function StudentProfileScreen({ onLogout, onViewSavedPlace }: Stu
                 </View>
 
                 {/* Applications list settings */}
-                <View style={styles.menuListCard}>
+                <View style={[styles.menuListCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
                     {/* My Applications */}
                     <TouchableOpacity
-                        style={styles.menuItem}
+                        style={[styles.menuItem, isDarkMode && { borderBottomColor: '#2b2b2b' }]}
                         onPress={() => Alert.alert('My Applications', 'You have 2 pending applications.')}
                     >
                         <View style={styles.menuLeft}>
                             <Ionicons name="checkmark-circle-outline" size={22} color={Theme.colors.primary} />
-                            <Text style={styles.menuText}>My Applications</Text>
+                            <Text style={[styles.menuText, isDarkMode && { color: '#ffffff' }]}>My Applications</Text>
                         </View>
                         <View style={styles.menuRight}>
                             <View style={styles.badgeCount}>
@@ -116,12 +117,12 @@ export default function StudentProfileScreen({ onLogout, onViewSavedPlace }: Stu
 
                     {/* Notifications */}
                     <TouchableOpacity
-                        style={styles.menuItem}
+                        style={[styles.menuItem, isDarkMode && { borderBottomColor: '#2b2b2b' }]}
                         onPress={() => Alert.alert('Notifications', '1 new boarding verification update.')}
                     >
                         <View style={styles.menuLeft}>
                             <Ionicons name="notifications-outline" size={22} color={Theme.colors.primary} />
-                            <Text style={styles.menuText}>Notifications</Text>
+                            <Text style={[styles.menuText, isDarkMode && { color: '#ffffff' }]}>Notifications</Text>
                         </View>
                         <View style={styles.menuRight}>
                             <View style={[styles.badgeCount, { backgroundColor: '#10b981' }]}>
@@ -133,12 +134,12 @@ export default function StudentProfileScreen({ onLogout, onViewSavedPlace }: Stu
 
                     {/* University Details */}
                     <TouchableOpacity
-                        style={styles.menuItem}
+                        style={[styles.menuItem, isDarkMode && { borderBottomColor: '#2b2b2b' }]}
                         onPress={() => Alert.alert('University Details', 'Registration Details verified via Moratuwa Edu API.')}
                     >
                         <View style={styles.menuLeft}>
                             <Ionicons name="book-outline" size={22} color={Theme.colors.primary} />
-                            <Text style={styles.menuText}>University Details</Text>
+                            <Text style={[styles.menuText, isDarkMode && { color: '#ffffff' }]}>University Details</Text>
                         </View>
                         <Ionicons name="chevron-forward" size={18} color={Theme.colors.textMuted} />
                     </TouchableOpacity>
@@ -150,14 +151,14 @@ export default function StudentProfileScreen({ onLogout, onViewSavedPlace }: Stu
                     >
                         <View style={styles.menuLeft}>
                             <Ionicons name="call-outline" size={22} color={Theme.colors.primary} />
-                            <Text style={styles.menuText}>Help & Support</Text>
+                            <Text style={[styles.menuText, isDarkMode && { color: '#ffffff' }]}>Help & Support</Text>
                         </View>
                         <Ionicons name="chevron-forward" size={18} color={Theme.colors.textMuted} />
                     </TouchableOpacity>
                 </View>
 
                 {/* Sign Out CTA Button */}
-                <TouchableOpacity style={styles.signOutButton} onPress={onLogout}>
+                <TouchableOpacity style={[styles.signOutButton, isDarkMode && { backgroundColor: '#2d1e21', borderColor: '#fca5a5' }]} onPress={onLogout}>
                     <Ionicons name="log-out-outline" size={20} color="#dc2626" style={styles.signOutIcon} />
                     <Text style={styles.signOutLabel}>Sign Out</Text>
                 </TouchableOpacity>
