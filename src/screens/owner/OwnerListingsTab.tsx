@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Theme } from '../../theme/theme';
+import * as DocumentPicker from 'expo-document-picker';
 
 const { width } = Dimensions.get('window');
 
@@ -36,12 +37,36 @@ interface Listing {
     photos?: string[];
     latitude?: number;
     longitude?: number;
+    category?: 'boys' | 'girls' | 'co-ed';
+    room_type?: 'single' | 'shared';
+    available_count?: number;
 }
 
 interface OwnerListingsTabProps {
     listings: Listing[];
-    onAddListing: (name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => void;
-    onEditListing: (id: string, name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => void;
+    onAddListing: (
+        name: string,
+        address: string,
+        price: number,
+        photos?: string[],
+        latitude?: number,
+        longitude?: number,
+        category?: 'boys' | 'girls' | 'co-ed',
+        room_type?: 'single' | 'shared',
+        available_count?: number
+    ) => void;
+    onEditListing: (
+        id: string,
+        name: string,
+        address: string,
+        price: number,
+        photos?: string[],
+        latitude?: number,
+        longitude?: number,
+        category?: 'boys' | 'girls' | 'co-ed',
+        room_type?: 'single' | 'shared',
+        available_count?: number
+    ) => void;
     onDeleteListing: (id: string) => void;
     isDarkMode: boolean;
 }
@@ -65,6 +90,11 @@ export default function OwnerListingsTab({
     const [latitude, setLatitude] = useState('');
     const [longitude, setLongitude] = useState('');
 
+    // New parameters state
+    const [category, setCategory] = useState<'boys' | 'girls' | 'co-ed'>('co-ed');
+    const [roomType, setRoomType] = useState<'single' | 'shared'>('single');
+    const [availableCount, setAvailableCount] = useState<string>('1');
+
     const [isEditMode, setIsEditMode] = useState(false);
     const [editId, setEditId] = useState('');
 
@@ -75,6 +105,9 @@ export default function OwnerListingsTab({
         setPhotos([]);
         setLatitude('');
         setLongitude('');
+        setCategory('co-ed');
+        setRoomType('single');
+        setAvailableCount('1');
         setIsEditMode(false);
         setModalVisible(true);
     };
@@ -86,6 +119,9 @@ export default function OwnerListingsTab({
         setPhotos(listing.photos || []);
         setLatitude(listing.latitude ? listing.latitude.toString() : '');
         setLongitude(listing.longitude ? listing.longitude.toString() : '');
+        setCategory(listing.category || 'co-ed');
+        setRoomType(listing.room_type || 'single');
+        setAvailableCount((listing.available_count || 1).toString());
         setEditId(listing.id);
         setIsEditMode(true);
         setModalVisible(true);
@@ -96,9 +132,25 @@ export default function OwnerListingsTab({
         setPreviewVisible(true);
     };
 
-    const handleAddPhoto = () => {
-        const nextPhoto = PHOTO_PRESETS.find(p => !photos.includes(p)) || PHOTO_PRESETS[Math.floor(Math.random() * PHOTO_PRESETS.length)];
-        setPhotos([...photos, nextPhoto]);
+    const handleAddPhoto = async () => {
+        try {
+            const result = await DocumentPicker.getDocumentAsync({
+                type: ['image/*'],
+                copyToCacheDirectory: true,
+            });
+
+            if (!result.canceled && result.assets && result.assets.length > 0) {
+                const asset = result.assets[0];
+                if (asset.size && asset.size > 5 * 1024 * 1024) {
+                    Alert.alert('Error', 'File size exceeds the 5MB limit. Please select a smaller photo.');
+                    return;
+                }
+                setPhotos([...photos, asset.uri]);
+            }
+        } catch (error: any) {
+            Alert.alert('Error', 'Failed to select photo. Please try again.');
+            console.error('Image picker error:', error);
+        }
     };
 
     const handleSave = () => {
@@ -125,11 +177,17 @@ export default function OwnerListingsTab({
             return;
         }
 
+        const availCount = parseInt(availableCount.trim());
+        if (isNaN(availCount) || availCount <= 0) {
+            Alert.alert('Invalid Count', 'Please enter a valid available count.');
+            return;
+        }
+
         if (isEditMode) {
-            onEditListing(editId, name.trim(), address.trim(), numericPrice, photos, latNum, lngNum);
+            onEditListing(editId, name.trim(), address.trim(), numericPrice, photos, latNum, lngNum, category, roomType, availCount);
             Alert.alert('Success', 'Property listing updated successfully!');
         } else {
-            onAddListing(name.trim(), address.trim(), numericPrice, photos, latNum, lngNum);
+            onAddListing(name.trim(), address.trim(), numericPrice, photos, latNum, lngNum, category, roomType, availCount);
             Alert.alert('Success', 'New property listed successfully!');
         }
 
@@ -209,12 +267,19 @@ export default function OwnerListingsTab({
                                         <Text style={[styles.statMiniVal, isDarkMode && { color: '#888888' }]}>{item.inquiries} inquiries</Text>
                                     </View>
                                     <View style={styles.statMiniItem}>
-                                        <Ionicons name="star" size={12} color="#f59e0b" />
-                                        <Text style={[styles.statMiniVal, isDarkMode && { color: '#888888' }]}>{item.rating}</Text>
+                                        <Ionicons name="people-outline" size={14} color={Theme.colors.textMuted} />
+                                        <Text style={[styles.statMiniVal, isDarkMode && { color: '#888888' }]}>
+                                            {(item.category === 'boys' ? 'Boys Only' : item.category === 'girls' ? 'Girls Only' : 'Co-Ed')} ({(item.room_type === 'single' ? 'Single' : 'Shared')}, {item.available_count || 1} left)
+                                        </Text>
                                     </View>
                                 </View>
 
-                                <Text style={styles.cardPrice}>Rs. {item.price.toLocaleString()}</Text>
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                                    <Text style={[styles.cardPrice, { marginBottom: 0 }]}>Rs. {item.price.toLocaleString()}</Text>
+                                    <Text style={{ fontSize: 11, color: '#d97706', fontFamily: Theme.fonts.bodyMedium }}>
+                                        Fee (3%): Rs. {Math.round(item.price * 0.03).toLocaleString()}
+                                    </Text>
+                                </View>
 
                                 {/* Buttons Row */}
                                 <View style={styles.cardButtonsRow}>
@@ -293,6 +358,91 @@ export default function OwnerListingsTab({
                                 keyboardType="numeric"
                                 value={price}
                                 onChangeText={setPrice}
+                            />
+                            {price.trim() ? (
+                                <Text style={{ fontSize: 11, color: '#d97706', marginTop: 6, fontFamily: Theme.fonts.body }}>
+                                    Commission (3%): Rs. {Math.round((parseFloat(price) || 0) * 0.03).toLocaleString()} (Students verify & browse free)
+                                </Text>
+                            ) : (
+                                <Text style={{ fontSize: 11, color: isDarkMode ? '#888888' : Theme.colors.textMuted, marginTop: 6, fontFamily: Theme.fonts.body }}>
+                                    A 3% platform commission applies to this price. Free service for students.
+                                </Text>
+                            )}
+
+                            <Text style={[styles.inputLabel, isDarkMode && { color: '#dddddd' }]}>Category/Gender Focus *</Text>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                                {(['boys', 'girls', 'co-ed'] as const).map((cat) => {
+                                    const isActive = category === cat;
+                                    return (
+                                        <TouchableOpacity
+                                            key={cat}
+                                            style={{
+                                                flex: 1,
+                                                height: 38,
+                                                borderWidth: 1,
+                                                borderColor: isActive ? Theme.colors.primary : (isDarkMode ? '#444444' : Theme.colors.borderLight),
+                                                backgroundColor: isActive ? (isDarkMode ? '#173623' : '#e6f4ea') : 'transparent',
+                                                borderRadius: 10,
+                                                justifyContent: 'center',
+                                                alignItems: 'center',
+                                                marginRight: cat !== 'co-ed' ? 8 : 0,
+                                            }}
+                                            onPress={() => setCategory(cat)}
+                                        >
+                                            <Text style={{
+                                                fontSize: 12,
+                                                fontWeight: isActive ? '700' : '400',
+                                                color: isActive ? Theme.colors.primary : (isDarkMode ? '#ffffff' : Theme.colors.textDark),
+                                                textTransform: 'capitalize'
+                                            }}>
+                                                {cat === 'co-ed' ? 'Co-Ed' : cat}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <Text style={[styles.inputLabel, isDarkMode && { color: '#dddddd' }]}>Room Type *</Text>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                                {(['single', 'shared'] as const).map((type) => {
+                                    const isActive = roomType === type;
+                                    return (
+                                        <TouchableOpacity
+                                            key={type}
+                                            style={{
+                                                flex: 1,
+                                                height: 38,
+                                                borderWidth: 1,
+                                                borderColor: isActive ? Theme.colors.primary : (isDarkMode ? '#444444' : Theme.colors.borderLight),
+                                                backgroundColor: isActive ? (isDarkMode ? '#173623' : '#e6f4ea') : 'transparent',
+                                                borderRadius: 10,
+                                                justifyContent: 'center',
+                                                alignItems: 'center',
+                                                marginRight: type === 'single' ? 8 : 0,
+                                            }}
+                                            onPress={() => setRoomType(type)}
+                                        >
+                                            <Text style={{
+                                                fontSize: 12,
+                                                fontWeight: isActive ? '700' : '400',
+                                                color: isActive ? Theme.colors.primary : (isDarkMode ? '#ffffff' : Theme.colors.textDark),
+                                                textTransform: 'capitalize'
+                                            }}>
+                                                {type === 'single' ? 'Single Room' : 'Shared Room'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <Text style={[styles.inputLabel, isDarkMode && { color: '#dddddd' }]}>Available Vacancies / Rooms Count *</Text>
+                            <TextInput
+                                style={[styles.textInput, isDarkMode && { backgroundColor: '#2d2d2d', borderColor: '#444444', color: '#ffffff' }]}
+                                placeholder="Number of available spaces, e.g. 1"
+                                placeholderTextColor={isDarkMode ? '#666666' : '#999999'}
+                                keyboardType="numeric"
+                                value={availableCount}
+                                onChangeText={setAvailableCount}
                             />
 
                             <Text style={[styles.inputLabel, isDarkMode && { color: '#dddddd' }]}>Google Map Latitude (Optional)</Text>
@@ -405,13 +555,17 @@ export default function OwnerListingsTab({
                                 </View>
 
                                 <View style={styles.previewSpecsGrid}>
-                                    <View style={styles.previewSpecItem}>
-                                        <Text style={styles.specLabel}>Tenant Focus</Text>
-                                        <Text style={styles.specVal}>Co-Ed / Students</Text>
+                                    <View style={[styles.previewSpecItem, isDarkMode && { backgroundColor: '#2a2a2a', borderColor: '#3a3a3a' }]}>
+                                        <Text style={[styles.specLabel, isDarkMode && { color: '#888888' }]}>Tenant Focus</Text>
+                                        <Text style={[styles.specVal, isDarkMode && { color: '#ffffff' }, { textTransform: 'capitalize' }]}>
+                                            {selectedListing.category === 'boys' ? 'Boys Only' : selectedListing.category === 'girls' ? 'Girls Only' : 'Co-Ed'}
+                                        </Text>
                                     </View>
-                                    <View style={styles.previewSpecItem}>
-                                        <Text style={styles.specLabel}>Approval Status</Text>
-                                        <Text style={[styles.specVal, { color: Theme.colors.primary }]}>Active</Text>
+                                    <View style={[styles.previewSpecItem, isDarkMode && { backgroundColor: '#2a2a2a', borderColor: '#3a3a3a' }]}>
+                                        <Text style={[styles.specLabel, isDarkMode && { color: '#888888' }]}>Room & Capacity</Text>
+                                        <Text style={[styles.specVal, isDarkMode && { color: '#ffffff' }]}>
+                                            {selectedListing.room_type === 'single' ? 'Single Room' : 'Shared Room'} ({selectedListing.available_count || 1} space(s))
+                                        </Text>
                                     </View>
                                 </View>
 

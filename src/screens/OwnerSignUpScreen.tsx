@@ -11,9 +11,11 @@ import {
     KeyboardAvoidingView,
     Platform,
     ScrollView,
+    Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, Feather } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
 import { Theme } from '../theme/theme';
 import { supabase } from '../services/supabase';
 
@@ -36,17 +38,58 @@ export default function OwnerSignUpScreen({ onBack, onSignUpSuccess }: OwnerSign
 
     // Interactive File Upload State
     const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+    const [profileImageUri, setProfileImageUri] = useState<string | null>(null);
     const [uploading, setUploading] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    const handleMockUpload = () => {
-        setUploading(true);
-        // Simulate a file picker selection
-        setTimeout(() => {
+    const handlePickProfileImage = async () => {
+        try {
+            const result = await DocumentPicker.getDocumentAsync({
+                type: ['image/*'],
+                copyToCacheDirectory: true,
+            });
+
+            if (!result.canceled && result.assets && result.assets.length > 0) {
+                const asset = result.assets[0];
+                if (asset.size && asset.size > 5 * 1024 * 1024) {
+                    Alert.alert('Error', 'File size exceeds the 5MB limit. Please select a smaller photo.');
+                    return;
+                }
+                setProfileImageUri(asset.uri);
+                Alert.alert('Image Selected', 'Profile image has been attached successfully.');
+            }
+        } catch (error: any) {
+            Alert.alert('Error', 'Failed to pick profile image. Please try again.');
+            console.error('Profile image picker error:', error);
+        }
+    };
+
+    const handleDocumentPick = async () => {
+        try {
+            setUploading(true);
+            const result = await DocumentPicker.getDocumentAsync({
+                type: ['image/*', 'application/pdf'],
+                copyToCacheDirectory: true,
+            });
+
+            if (!result.canceled && result.assets && result.assets.length > 0) {
+                const asset = result.assets[0];
+
+                // Enforce 5MB limit (5 * 1024 * 1024 bytes)
+                if (asset.size && asset.size > 5 * 1024 * 1024) {
+                    Alert.alert('Error', 'File size exceeds the 5MB limit. Please select a smaller file.');
+                    return;
+                }
+
+                setUploadedFileName(asset.name);
+                Alert.alert('File Selected', `${asset.name} has been attached successfully.`);
+            }
+        } catch (error: any) {
+            Alert.alert('Error', 'Failed to select document. Please try again.');
+            console.error('Document picker error:', error);
+        } finally {
             setUploading(false);
-            setUploadedFileName('NIC_Proof_Document.pdf');
-            Alert.alert('File Selected', 'NIC_Proof_Document.pdf has been attached successfully.');
-        }, 1500);
+        }
     };
 
     const handleSignUp = async () => {
@@ -93,6 +136,7 @@ export default function OwnerSignUpScreen({ onBack, onSignUpSuccess }: OwnerSign
                         nic_number: nicNumber.trim(),
                         whatsapp_number: whatsApp.trim() || null,
                         property_address: propertyAddress.trim(),
+                        avatar_url: profileImageUri || '',
                     },
                 },
             });
@@ -138,6 +182,24 @@ export default function OwnerSignUpScreen({ onBack, onSignUpSuccess }: OwnerSign
 
                     {/* Inputs */}
                     <View style={styles.form}>
+                        {/* Profile Image Picker Widget */}
+                        <Text style={{ fontFamily: Theme.fonts.bodyMedium, fontSize: 13, color: Theme.colors.textDark, fontWeight: '600', marginBottom: 8, marginTop: 4 }}>
+                            Profile Picture *
+                        </Text>
+                        <View style={styles.avatarPickerRow}>
+                            <View style={styles.avatarPreview}>
+                                {profileImageUri ? (
+                                    <Image source={{ uri: profileImageUri }} style={styles.avatarImg} />
+                                ) : (
+                                    <Ionicons name="person" size={24} color={Theme.colors.textMuted} />
+                                )}
+                            </View>
+                            <TouchableOpacity style={styles.pickAvatarBtn} onPress={handlePickProfileImage}>
+                                <Ionicons name="camera-outline" size={16} color="#ffffff" style={{ marginRight: 4 }} />
+                                <Text style={{ color: '#ffffff', fontSize: 12, fontFamily: Theme.fonts.bodyBold, fontWeight: '700' }}>Choose Photo</Text>
+                            </TouchableOpacity>
+                        </View>
+
                         <TextInput
                             style={styles.input}
                             placeholder="Full Name"
@@ -218,7 +280,7 @@ export default function OwnerSignUpScreen({ onBack, onSignUpSuccess }: OwnerSign
                                 styles.uploadContainer,
                                 uploadedFileName ? styles.uploadContainerActive : null,
                             ]}
-                            onPress={handleMockUpload}
+                            onPress={handleDocumentPick}
                             disabled={uploading}
                         >
                             {uploading ? (
@@ -246,7 +308,7 @@ export default function OwnerSignUpScreen({ onBack, onSignUpSuccess }: OwnerSign
                         <View style={styles.alertBanner}>
                             <Feather name="alert-circle" size={18} color="#b45309" style={styles.bannerIcon} />
                             <Text style={styles.alertText}>
-                                Your account will be reviewed within 24 hours. You will receive an SMS once approved.
+                                Your account will be reviewed within 24 hours. You will receive an SMS once approved. Note: A 3.0% commission is deducted from listing monthly rent. Students get this service entirely free.
                             </Text>
                         </View>
 
@@ -326,6 +388,36 @@ const styles = StyleSheet.create({
         fontFamily: Theme.fonts.body,
         fontSize: 13,
         color: Theme.colors.textMuted,
+    },
+    avatarPickerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 16,
+    },
+    avatarPreview: {
+        width: 54,
+        height: 54,
+        borderRadius: 27,
+        backgroundColor: '#eef2f0',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: Theme.colors.borderLight,
+    },
+    avatarImg: {
+        width: '100%',
+        height: '100%',
+        resizeMode: 'cover',
+    },
+    pickAvatarBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: Theme.colors.primary,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+        marginLeft: 14,
     },
     form: {
         width: '100%',

@@ -25,6 +25,8 @@ interface StudentProfileScreenProps {
         phone: string;
         university: string;
     } | null;
+    applicationsCount: number;
+    notificationsCount: number;
 }
 
 export default function StudentProfileScreen({
@@ -32,6 +34,8 @@ export default function StudentProfileScreen({
     onViewSavedPlace,
     isDarkMode,
     studentProfile,
+    applicationsCount,
+    notificationsCount,
 }: StudentProfileScreenProps) {
 
     const savedPlaces: any[] = [];
@@ -105,16 +109,18 @@ export default function StudentProfileScreen({
                     {/* My Applications */}
                     <TouchableOpacity
                         style={[styles.menuItem, isDarkMode && { borderBottomColor: '#2b2b2b' }]}
-                        onPress={() => Alert.alert('My Applications', 'You have 2 pending applications.')}
+                        onPress={() => Alert.alert('My Applications', `You have ${applicationsCount} active viewing applications.`)}
                     >
                         <View style={styles.menuLeft}>
                             <Ionicons name="checkmark-circle-outline" size={22} color={Theme.colors.primary} />
                             <Text style={[styles.menuText, isDarkMode && { color: '#ffffff' }]}>My Applications</Text>
                         </View>
                         <View style={styles.menuRight}>
-                            <View style={styles.badgeCount}>
-                                <Text style={styles.badgeText}>2</Text>
-                            </View>
+                            {applicationsCount > 0 && (
+                                <View style={styles.badgeCount}>
+                                    <Text style={styles.badgeText}>{applicationsCount}</Text>
+                                </View>
+                            )}
                             <Ionicons name="chevron-forward" size={18} color={Theme.colors.textMuted} />
                         </View>
                     </TouchableOpacity>
@@ -122,16 +128,18 @@ export default function StudentProfileScreen({
                     {/* Notifications */}
                     <TouchableOpacity
                         style={[styles.menuItem, isDarkMode && { borderBottomColor: '#2b2b2b' }]}
-                        onPress={() => Alert.alert('Notifications', '1 new boarding verification update.')}
+                        onPress={() => Alert.alert('Notifications', `You have ${notificationsCount} unread notifications.`)}
                     >
                         <View style={styles.menuLeft}>
                             <Ionicons name="notifications-outline" size={22} color={Theme.colors.primary} />
                             <Text style={[styles.menuText, isDarkMode && { color: '#ffffff' }]}>Notifications</Text>
                         </View>
                         <View style={styles.menuRight}>
-                            <View style={[styles.badgeCount, { backgroundColor: '#10b981' }]}>
-                                <Text style={styles.badgeText}>3</Text>
-                            </View>
+                            {notificationsCount > 0 && (
+                                <View style={[styles.badgeCount, { backgroundColor: '#10b981' }]}>
+                                    <Text style={styles.badgeText}>{notificationsCount}</Text>
+                                </View>
+                            )}
                             <Ionicons name="chevron-forward" size={18} color={Theme.colors.textMuted} />
                         </View>
                     </TouchableOpacity>

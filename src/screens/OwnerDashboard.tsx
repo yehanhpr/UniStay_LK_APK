@@ -117,7 +117,7 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
                 // Fetch profile
                 const { data: dbProfile } = await supabase
                     .from('profiles')
-                    .select('full_name, email, phone_number')
+                    .select('full_name, email, phone_number, avatar_url')
                     .eq('id', user.id)
                     .single();
 
@@ -127,16 +127,14 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
                     .eq('id', user.id)
                     .single();
 
-                if (dbProfile) {
-                    setProfile({
-                        fullName: dbProfile.full_name || 'Landlord',
-                        phone: dbProfile.phone_number || '',
-                        email: dbProfile.email || user.email || '',
-                        nic: dbDetails?.nic_number || 'Under review',
-                        address: dbDetails?.property_address || 'Under review',
-                        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-                    });
-                }
+                setProfile({
+                    fullName: dbProfile?.full_name || user.user_metadata?.full_name || 'Landlord',
+                    phone: dbProfile?.phone_number || user.user_metadata?.phone_number || '',
+                    email: dbProfile?.email || user.email || '',
+                    nic: dbDetails?.nic_number || user.user_metadata?.nic_number || 'Under review',
+                    address: dbDetails?.property_address || user.user_metadata?.property_address || 'Under review',
+                    avatarUrl: dbProfile?.avatar_url || user.user_metadata?.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80',
+                });
 
                 // Fetch physical listings
                 const { data: listingsData } = await supabase
@@ -157,6 +155,9 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
                         photos: item.photos || [],
                         latitude: item.latitude,
                         longitude: item.longitude,
+                        category: item.category || 'co-ed',
+                        room_type: item.room_type || 'single',
+                        available_count: item.available_count || 1,
                     })));
                 }
 
@@ -220,7 +221,17 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
     };
 
     // State updaters for child tabs
-    const handleAddListing = async (name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => {
+    const handleAddListing = async (
+        name: string,
+        address: string,
+        price: number,
+        photos?: string[],
+        latitude?: number,
+        longitude?: number,
+        category?: 'boys' | 'girls' | 'co-ed',
+        room_type?: 'single' | 'shared',
+        available_count?: number
+    ) => {
         try {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) return;
@@ -235,6 +246,9 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
                 longitude: longitude || 80.6337,
                 status: 'active',
                 rating: 5.0,
+                category: category || 'co-ed',
+                room_type: room_type || 'single',
+                available_count: available_count || 1,
             });
 
             if (error) throw error;
@@ -246,7 +260,18 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
         }
     };
 
-    const handleEditListing = async (id: string, name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => {
+    const handleEditListing = async (
+        id: string,
+        name: string,
+        address: string,
+        price: number,
+        photos?: string[],
+        latitude?: number,
+        longitude?: number,
+        category?: 'boys' | 'girls' | 'co-ed',
+        room_type?: 'single' | 'shared',
+        available_count?: number
+    ) => {
         try {
             const { error } = await supabase.from('listings').update({
                 name,
@@ -255,6 +280,9 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
                 photos: photos || [],
                 latitude: latitude || 7.2906,
                 longitude: longitude || 80.6337,
+                category: category || 'co-ed',
+                room_type: room_type || 'single',
+                available_count: available_count || 1,
             }).eq('id', id);
 
             if (error) throw error;
@@ -296,6 +324,7 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
             const { error: profileErr } = await supabase.from('profiles').update({
                 full_name: updatedProfile.fullName,
                 phone_number: updatedProfile.phone,
+                avatar_url: updatedProfile.avatarUrl,
             }).eq('id', user.id);
 
             const { error: detailsErr } = await supabase.from('owner_details').update({

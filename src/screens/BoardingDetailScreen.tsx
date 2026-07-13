@@ -45,8 +45,9 @@ export default function BoardingDetailScreen({ placeId, onBack }: BoardingDetail
                         reviews: '0 reviews',
                         address: data.address,
                         distance: 'Nearby',
-                        gender: 'Mixed',
-                        roomType: 'Room/Home',
+                        gender: data.category === 'boys' ? 'Boys Only' : data.category === 'girls' ? 'Girls Only' : 'Mixed',
+                        roomType: data.room_type === 'single' ? 'Single Room' : 'Shared Room',
+                        available_count: data.available_count || 1,
                         price: `Rs. ${data.price.toLocaleString()}`,
                         bedrooms: '1',
                         bathrooms: '1',
@@ -137,10 +138,27 @@ export default function BoardingDetailScreen({ placeId, onBack }: BoardingDetail
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 {/* Header slideshow/image overlay */}
                 <View style={styles.imageHeader}>
-                    {/* Placeholder image representation */}
-                    <View style={styles.headerImageBg}>
-                        <Ionicons name="home" size={88} color={Theme.colors.dotInactive} />
-                    </View>
+                    {data.photos && data.photos.length > 0 ? (
+                        <ScrollView
+                            horizontal
+                            pagingEnabled
+                            showsHorizontalScrollIndicator={false}
+                            style={StyleSheet.absoluteFill}
+                        >
+                            {data.photos.map((uri: string, index: number) => (
+                                <Image
+                                    key={index}
+                                    source={{ uri }}
+                                    style={{ width: width, height: 250, resizeMode: 'cover' }}
+                                />
+                            ))}
+                        </ScrollView>
+                    ) : (
+                        /* Placeholder image representation */
+                        <View style={styles.headerImageBg}>
+                            <Ionicons name="home" size={88} color={Theme.colors.dotInactive} />
+                        </View>
+                    )}
 
                     {/* Back circle */}
                     <TouchableOpacity style={styles.iconCircleLeft} onPress={onBack}>
@@ -178,7 +196,7 @@ export default function BoardingDetailScreen({ placeId, onBack }: BoardingDetail
                         </View>
 
                         <View style={styles.availableTag}>
-                            <Text style={styles.availableTagText}>Available</Text>
+                            <Text style={styles.availableTagText}>{data.available_count || 1} available spot(s)</Text>
                         </View>
                     </View>
 

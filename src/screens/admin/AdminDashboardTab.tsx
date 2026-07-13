@@ -15,7 +15,7 @@ export interface Listing {
     hostName: string;
     address: string;
     price: number;
-    status: 'active' | 'pending' | 'suspended' | 'rejected';
+    status: 'active' | 'inactive' | 'pending' | 'suspended' | 'rejected';
     rating: number;
 }
 
@@ -32,10 +32,12 @@ interface AdminDashboardTabProps {
     totalUsersCount: number;
     activeListingsCount: number;
     recentActivities: Activity[];
-    onApproveListing: (id: string) => void;
-    onRejectListing: (id: string) => void;
+    pendingOwners: any[];
+    onApproveOwner: (id: string) => void;
+    onRejectOwner: (id: string) => void;
     onSelectTab: (tabIndex: number) => void;
     isDarkMode?: boolean;
+    totalRevenue: number;
 }
 
 export default function AdminDashboardTab({
@@ -44,13 +46,13 @@ export default function AdminDashboardTab({
     totalUsersCount,
     activeListingsCount,
     recentActivities,
-    onApproveListing,
-    onRejectListing,
+    pendingOwners,
+    onApproveOwner,
+    onRejectOwner,
     onSelectTab,
     isDarkMode = false,
+    totalRevenue = 0,
 }: AdminDashboardTabProps) {
-    const pendingListings = listings.filter((l) => l.status === 'pending');
-
     const viewStyles = {
         container: [styles.container, isDarkMode && { backgroundColor: '#121212' }],
         sectionTitle: [styles.sectionTitle, isDarkMode && { color: '#ffffff' }],
@@ -95,7 +97,7 @@ export default function AdminDashboardTab({
                     </View>
                     <Text style={viewStyles.statNumber}>{totalUsersCount.toLocaleString()}</Text>
                     <Text style={styles.statLabel}>Total Users</Text>
-                    <Text style={[styles.statSub, { color: '#3b82f6' }]}>+124 this week</Text>
+                    <Text style={[styles.statSub, { color: '#3b82f6' }]}>Live Profiles Registered</Text>
                 </View>
 
                 {/* Active Listings */}
@@ -106,18 +108,24 @@ export default function AdminDashboardTab({
                     <Text style={viewStyles.statNumber}>{activeListingsCount.toLocaleString()}</Text>
                     <Text style={styles.statLabel}>Active Listings</Text>
                     <Text style={[styles.statSub, { color: '#16a34a' }]}>
-                        +{listings.filter((l) => l.status === 'pending').length} pending
+                        {listings.filter((l) => l.status === 'inactive').length} suspended
                     </Text>
                 </View>
 
                 {/* Revenue */}
                 <View style={viewStyles.statCard}>
-                    <View style={[styles.statIconBox, { backgroundColor: isDarkMode ? '#115e59' : '#f0fdfa' }]}>
+                    <View style={[styles.statIconBox, { backgroundColor: isDarkMode ? '#115e59' : '#f0fdf4' }]}>
                         <Feather name="trending-up" size={20} color="#0d9488" />
                     </View>
-                    <Text style={viewStyles.statNumber}>2.4M</Text>
+                    <Text style={viewStyles.statNumber}>
+                        {totalRevenue >= 1000000
+                            ? `${(totalRevenue / 1000000).toFixed(1)}M`
+                            : totalRevenue >= 1000
+                                ? `${(totalRevenue / 1000).toFixed(0)}K`
+                                : totalRevenue.toLocaleString()}
+                    </Text>
                     <Text style={styles.statLabel}>Revenue (LKR)</Text>
-                    <Text style={[styles.statSub, { color: '#0d9488' }]}>+12% this month</Text>
+                    <Text style={[styles.statSub, { color: '#0d9488' }]}>Active Rent Volume</Text>
                 </View>
 
                 {/* Reports */}
@@ -159,30 +167,30 @@ export default function AdminDashboardTab({
             {/* Pending Approvals */}
             <View style={styles.sectionHeaderRow}>
                 <Text style={viewStyles.sectionTitle}>Pending Approvals</Text>
-                <TouchableOpacity onPress={() => onSelectTab(2)}>
+                <TouchableOpacity onPress={() => onSelectTab(1)}>
                     <Text style={styles.viewAllText}>View All</Text>
                 </TouchableOpacity>
             </View>
 
-            {pendingListings.length === 0 ? (
+            {pendingOwners.length === 0 ? (
                 <View style={viewStyles.emptyCard}>
                     <Ionicons name="sparkles" size={22} color={Theme.colors.primary} />
-                    <Text style={styles.emptyCardText}>No pending property reviews!</Text>
+                    <Text style={styles.emptyCardText}>No pending landlord verifications!</Text>
                 </View>
             ) : (
-                pendingListings.slice(0, 3).map((item) => (
+                pendingOwners.slice(0, 3).map((item) => (
                     <View key={item.id} style={viewStyles.pendingCard}>
                         {/* Left Info */}
                         <View style={styles.pendingCardLeft}>
                             <View style={[styles.pendingIconBox, isDarkMode && { backgroundColor: '#14532d' }]}>
-                                <Ionicons name="home-outline" size={16} color={isDarkMode ? '#ffffff' : Theme.colors.primary} />
+                                <Ionicons name="person-outline" size={16} color={isDarkMode ? '#ffffff' : Theme.colors.primary} />
                             </View>
                             <View style={{ flex: 1, paddingRight: 10 }}>
                                 <Text style={viewStyles.pendingName} numberOfLines={1}>
-                                    {item.name}
+                                    {item.fullName}
                                 </Text>
                                 <Text style={styles.pendingHost} numberOfLines={1}>
-                                    Host: {item.hostName}
+                                    NIC: {item.nicNumber} · Proof: {item.nicProofUrl ? 'Available' : 'None'}
                                 </Text>
                             </View>
                         </View>
@@ -191,14 +199,14 @@ export default function AdminDashboardTab({
                         <View style={styles.pendingActionButtons}>
                             <TouchableOpacity
                                 style={styles.actionCircleApprove}
-                                onPress={() => onApproveListing(item.id)}
+                                onPress={() => onApproveOwner(item.id)}
                             >
                                 <Ionicons name="checkmark" size={16} color="#156a37" />
                             </TouchableOpacity>
 
                             <TouchableOpacity
                                 style={styles.actionCircleReject}
-                                onPress={() => onRejectListing(item.id)}
+                                onPress={() => onRejectOwner(item.id)}
                             >
                                 <Ionicons name="close" size={16} color="#ef4444" />
                             </TouchableOpacity>

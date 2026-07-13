@@ -6,6 +6,8 @@ import {
     TextInput,
     TouchableOpacity,
     ScrollView,
+    Linking,
+    Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Theme } from '../../theme/theme';
@@ -15,13 +17,17 @@ export interface User {
     fullName: string;
     email: string;
     role: 'student' | 'owner';
-    status: 'active' | 'suspended';
+    status: 'active' | 'suspended' | 'pending_review' | 'approved' | 'rejected';
     registeredAgo: string;
+    nicNumber?: string;
+    nicProofUrl?: string;
 }
 
 interface AdminUsersTabProps {
     users: User[];
     onToggleUserStatus: (id: string) => void;
+    onApproveOwner?: (id: string) => void;
+    onRejectOwner?: (id: string) => void;
     isDarkMode?: boolean;
 }
 
@@ -30,6 +36,8 @@ type TabType = 'all' | 'students' | 'owners';
 export default function AdminUsersTab({
     users,
     onToggleUserStatus,
+    onApproveOwner,
+    onRejectOwner,
     isDarkMode = false,
 }: AdminUsersTabProps) {
     const [searchQuery, setSearchQuery] = useState('');
@@ -51,6 +59,22 @@ export default function AdminUsersTab({
         }
         return matchesQuery;
     });
+
+    const handleOpenProof = (url: string) => {
+        if (!url) {
+            Alert.alert('Proof Unavailable', 'No proof file path is specified for this account.');
+            return;
+        }
+        // Since URL could be a supabase storage path relative or absolute, construct it
+        // Or if it starts with http, open directly.
+        const targetUrl = url.startsWith('http')
+            ? url
+            : `https://yeshravi1.supabase.co/storage/v1/object/public/listings/${url}`; // default bucket fallback
+
+        Linking.openURL(targetUrl).catch(() => {
+            Alert.alert('Error', 'Could not open verification document link.');
+        });
+    };
 
     const viewStyles = {
         container: [styles.container, isDarkMode && { backgroundColor: '#121212' }],
@@ -155,16 +179,31 @@ export default function AdminUsersTab({
                                     </View>
 
                                     <Text style={viewStyles.userEmail}>{item.email}</Text>
-                                    <Text style={styles.userSub}>Reg: {item.registeredAgo}</Text>
+
+                                    {item.role === 'owner' && item.nicNumber ? (
+                                        <Text style={styles.userSub}>NIC: {item.nicNumber}</Text>
+                                    ) : null}
+
+                                    {item.role === 'owner' && item.nicProofUrl ? (
+                                        <TouchableOpacity onPress={() => handleOpenProof(item.nicProofUrl!)}>
+                                            <Text style={[styles.userSub, { color: Theme.colors.primary, textDecorationLine: 'underline', marginTop: 4 }]}>
+                                                View NIC Proof Document
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ) : (
+                                        <Text style={styles.userSub}>Reg: {item.registeredAgo}</Text>
+                                    )}
 
                                     <View style={styles.statusRow}>
                                         <Text style={styles.statusLabel}>Status: </Text>
                                         <Text
                                             style={[
                                                 styles.statusVal,
-                                                item.status === 'active'
+                                                item.status === 'active' || item.status === 'approved'
                                                     ? { color: '#156a37' }
-                                                    : { color: '#ef4444' },
+                                                    : item.status === 'pending_review'
+                                                        ? { color: '#d97706' }
+                                                        : { color: '#ef4444' },
                                             ]}
                                         >
                                             {item.status.toUpperCase()}
@@ -175,34 +214,54 @@ export default function AdminUsersTab({
 
                             {/* footer toggle button */}
                             <View style={viewStyles.divider} />
-                            <TouchableOpacity
-                                style={[
-                                    styles.actionBtn,
-                                    item.status === 'active'
-                                        ? styles.actionSuspend
-                                        : styles.actionUnsuspend,
-                                ]}
-                                onPress={() => onToggleUserStatus(item.id)}
-                            >
-                                <Ionicons
-                                    name={
-                                        item.status === 'active' ? 'ban-outline' : 'checkmark-circle-outline'
-                                    }
-                                    size={14}
-                                    color={item.status === 'active' ? '#ef4444' : '#156a37'}
-                                    style={{ marginRight: 6 }}
-                                />
-                                <Text
+
+                            {item.role === 'owner' && item.status === 'pending_review' ? (
+                                <View style={{ flexDirection: 'row' }}>
+                                    <TouchableOpacity
+                                        style={[styles.actionBtn, { flex: 1, borderColor: '#bbf7d0', backgroundColor: '#f0fdf4', marginRight: 8 }]}
+                                        onPress={() => onApproveOwner && onApproveOwner(item.id)}
+                                    >
+                                        <Ionicons name="checkmark-circle-outline" size={14} color="#156a37" style={{ marginRight: 6 }} />
+                                        <Text style={[styles.actionBtnText, { color: '#156a37' }]}>Approve</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={[styles.actionBtn, { flex: 1, borderColor: '#fca5a5', backgroundColor: '#fff5f5' }]}
+                                        onPress={() => onRejectOwner && onRejectOwner(item.id)}
+                                    >
+                                        <Ionicons name="close-circle-outline" size={14} color="#ef4444" style={{ marginRight: 6 }} />
+                                        <Text style={[styles.actionBtnText, { color: '#ef4444' }]}>Reject</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : (
+                                <TouchableOpacity
                                     style={[
-                                        styles.actionBtnText,
-                                        item.status === 'active'
-                                            ? { color: '#ef4444' }
-                                            : { color: '#156a37' },
+                                        styles.actionBtn,
+                                        item.status === 'active' || item.status === 'approved'
+                                            ? styles.actionSuspend
+                                            : styles.actionUnsuspend,
                                     ]}
+                                    onPress={() => onToggleUserStatus(item.id)}
                                 >
-                                    {item.status === 'active' ? 'Suspend User' : 'Unsuspend User'}
-                                </Text>
-                            </TouchableOpacity>
+                                    <Ionicons
+                                        name={
+                                            item.status === 'active' || item.status === 'approved' ? 'ban-outline' : 'checkmark-circle-outline'
+                                        }
+                                        size={14}
+                                        color={item.status === 'active' || item.status === 'approved' ? '#ef4444' : '#156a37'}
+                                        style={{ marginRight: 6 }}
+                                    />
+                                    <Text
+                                        style={[
+                                            styles.actionBtnText,
+                                            item.status === 'active' || item.status === 'approved'
+                                                ? { color: '#ef4444' }
+                                                : { color: '#156a37' },
+                                        ]}
+                                    >
+                                        {item.status === 'active' || item.status === 'approved' ? 'Suspend User' : 'Activate User'}
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
                         </View>
                     ))
                 )}

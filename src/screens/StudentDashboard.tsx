@@ -9,6 +9,7 @@ import {
     TextInput,
     Alert,
     Modal,
+    Image,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Theme } from '../theme/theme';
@@ -52,6 +53,7 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
         university: string;
     } | null>(null);
     const [notifications, setNotifications] = useState<any[]>([]);
+    const [inquiries, setInquiries] = useState<any[]>([]);
 
     useEffect(() => {
         (async () => {
@@ -90,15 +92,18 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                     price: `Rs. ${item.price.toLocaleString()}/month`,
                     rawPrice: item.price,
                     rating: (item.rating || 5.0).toString(),
-                    gender: 'Mixed', // Default
-                    roomType: 'Room',
+                    gender: item.category === 'boys' ? 'Boys Only' : item.category === 'girls' ? 'Girls Only' : 'Mixed',
+                    roomType: item.room_type === 'single' ? 'Single Room' : 'Shared Room',
                     features: item.photos && item.photos.length > 0 ? ['WiFi', 'Verified'] : ['WiFi'],
-                    extraFeatureCount: 0,
+                    extraFeatureCount: item.available_count || 1,
                     university: 'University of Peradeniya',
                     latitude: item.latitude || 7.2906,
                     longitude: item.longitude || 80.6337,
                     photos: item.photos || [],
                     distance: '0.5 km', // Placeholder distance calculation helper
+                    category: item.category || 'co-ed',
+                    room_type: item.room_type || 'single',
+                    available_count: item.available_count || 1,
                 }));
                 setPlaces(formatted);
             }
@@ -111,20 +116,18 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                     .eq('id', session.user.id)
                     .single();
 
-                if (!profileErr && dbProfile) {
-                    const { data: dbDetails } = await supabase
-                        .from('student_details')
-                        .select('*')
-                        .eq('id', session.user.id)
-                        .single();
+                const { data: dbDetails } = await supabase
+                    .from('student_details')
+                    .select('*')
+                    .eq('id', session.user.id)
+                    .single();
 
-                    setStudentProfile({
-                        fullName: dbProfile.full_name || '',
-                        email: dbProfile.email || session.user.email || '',
-                        phone: dbProfile.phone_number || '',
-                        university: dbDetails?.university || 'University of Peradeniya',
-                    });
-                }
+                setStudentProfile({
+                    fullName: dbProfile?.full_name || session?.user?.user_metadata?.full_name || '',
+                    email: dbProfile?.email || session?.user?.email || '',
+                    phone: dbProfile?.phone_number || session?.user?.user_metadata?.phone_number || '',
+                    university: dbDetails?.university || session?.user?.user_metadata?.university || 'University of Peradeniya',
+                });
 
                 // Fetch real notifications
                 const { data: notifData } = await supabase
@@ -143,6 +146,18 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                     })));
                 } else {
                     setNotifications([]);
+                }
+
+                // Fetch student inquiries
+                const { data: inquiriesData } = await supabase
+                    .from('inquiries')
+                    .select('*')
+                    .eq('sender_id', session.user.id);
+
+                if (inquiriesData) {
+                    setInquiries(inquiriesData);
+                } else {
+                    setInquiries([]);
                 }
             }
         } catch (err) {
@@ -245,6 +260,8 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                         onViewSavedPlace={(pid) => setSelectedDetailId(pid)}
                         isDarkMode={isDarkMode}
                         studentProfile={studentProfile}
+                        applicationsCount={inquiries.length}
+                        notificationsCount={unreadNotificationsCount}
                     />
                 );
             case 'settings':
@@ -464,7 +481,11 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                             >
                                 {/* Thumbnail Picture Box */}
                                 <View style={[styles.cardImageMock, isDarkMode && { backgroundColor: '#2d2d2d' }]}>
-                                    <Ionicons name="home-outline" size={32} color={Theme.colors.primary} />
+                                    {place.photos && place.photos.length > 0 ? (
+                                        <Image source={{ uri: place.photos[0] }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
+                                    ) : (
+                                        <Ionicons name="home-outline" size={32} color={Theme.colors.primary} />
+                                    )}
 
                                     {/* Gender Tag absolute positioned */}
                                     <View style={[styles.genderCardBadge, isBoys ? styles.boysBadge : !isGirls ? styles.mixedBadge : null]}>
@@ -487,6 +508,10 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                                         <Ionicons name="star" size={12} color="#fca5a5" />
                                         <Text style={[styles.cardRatingLabel, isDarkMode && { color: '#ffffff' }]}>{place.rating}</Text>
                                     </View>
+
+                                    <Text style={[styles.cardDistance, { marginTop: 2, fontSize: 10 }]} numberOfLines={1}>
+                                        <Ionicons name="bed-outline" size={12} color={Theme.colors.textMuted} /> {place.roomType} • {place.extraFeatureCount} spot(s) available
+                                    </Text>
 
                                     <Text style={styles.cardDistance}><Feather name="map-pin" size={10} /> {place.address} ({place.distance})</Text>
 

@@ -45,7 +45,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
             // Fetch users from profiles table
             const { data: profilesData } = await supabase
                 .from('profiles')
-                .select('*, student_details(university), owner_details(property_address)');
+                .select('*, student_details(university), owner_details(property_address, nic_number, nic_proof_url, status)');
 
             if (profilesData) {
                 setUsers(profilesData.map((p: any) => {
@@ -55,7 +55,9 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                         fullName: p.full_name || 'Name',
                         email: p.email || 'Email',
                         role: role,
-                        status: 'active',
+                        status: role === 'owner' ? (p.owner_details?.status || 'pending_review') : 'active',
+                        nicNumber: p.owner_details?.nic_number || '',
+                        nicProofUrl: p.owner_details?.nic_proof_url || '',
                         registeredAgo: new Date(p.created_at || Date.now()).toLocaleDateString(),
                     };
                 }));
@@ -72,11 +74,46 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                     name: item.name,
                     hostName: item.profiles?.full_name || 'Landlord',
                     address: item.address,
-                    price: item.price,
+                    price: Number(item.price || 0),
                     status: item.status || 'active',
                     rating: item.rating || 5.0,
                 })));
             }
+
+            // Fetch inquiries as recent activities
+            const { data: inquiriesData } = await supabase
+                .from('inquiries')
+                .select('*, profiles(full_name), listings(name)')
+                .order('created_at', { ascending: false });
+
+            // Fetch recent profiles to make signup logs
+            const userActivities = (profilesData || [])
+                .filter((p: any) => p.role !== 'admin')
+                .slice(0, 5)
+                .map((p: any) => ({
+                    id: `usr_${p.id}`,
+                    type: (p.role === 'owner' ? 'owner_register' : 'student_signup') as any,
+                    message: `${p.role === 'owner' ? 'Landlord' : 'Student'} registered: ${p.full_name} (${p.email})`,
+                    timeAgo: new Date(p.created_at).toLocaleDateString(),
+                    timestamp: new Date(p.created_at).getTime()
+                }));
+
+            const inquiryActivities = (inquiriesData || [])
+                .slice(0, 5)
+                .map((i: any) => ({
+                    id: `inq_${i.id}`,
+                    type: 'student_signup' as any, // fallback icon type
+                    message: `Inquiry by ${i.profiles?.full_name || 'Student'} on "${i.listings?.name || 'Property'}": "${i.message.substring(0, 30)}${i.message.length > 30 ? '...' : ''}"`,
+                    timeAgo: new Date(i.created_at).toLocaleDateString(),
+                    timestamp: new Date(i.created_at).getTime()
+                }));
+
+            // Combine and sort by timestamp desc
+            const combinedAct = [...userActivities, ...inquiryActivities]
+                .sort((a, b) => b.timestamp - a.timestamp)
+                .map(({ timestamp, ...rest }) => rest);
+
+            setActivities(combinedAct);
 
             // Fetch notifications
             const { data: notifData } = await supabase
@@ -124,6 +161,43 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
             read: false,
         };
         setNotifications([newNotif, ...notifications]);
+    };
+
+    // ACTIONS FOR OWNER VERIFICATION
+    const handleApproveOwner = async (id: string) => {
+        const target = users.find((u) => u.id === id);
+        try {
+            const { error } = await supabase
+                .from('owner_details')
+                .update({ status: 'approved' })
+                .eq('id', id);
+
+            if (error) throw error;
+            addActivityLog('approve', `Approved Landlord registration: ${target?.fullName || 'Landlord'}`);
+            Alert.alert('Status Updated', 'Landlord status set to APPROVED.');
+            fetchAdminData();
+        } catch (e: any) {
+            console.error('Error approving owner:', e);
+            Alert.alert('Error', e.message || 'Failed to approve landlord.');
+        }
+    };
+
+    const handleRejectOwner = async (id: string) => {
+        const target = users.find((u) => u.id === id);
+        try {
+            const { error } = await supabase
+                .from('owner_details')
+                .update({ status: 'rejected' })
+                .eq('id', id);
+
+            if (error) throw error;
+            addActivityLog('reject', `Rejected Landlord registration: ${target?.fullName || 'Landlord'}`);
+            Alert.alert('Status Updated', 'Landlord status set to REJECTED.');
+            fetchAdminData();
+        } catch (e: any) {
+            console.error('Error rejecting owner:', e);
+            Alert.alert('Error', e.message || 'Failed to reject landlord.');
+        }
     };
 
     // ACTIONS FOR LISTINGS
@@ -249,6 +323,12 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
 
     // RENDER SUB VIEWS
     const renderActiveTabScreen = () => {
+        const totalRevenue = listings
+            .filter((l) => l.status === 'active')
+            .reduce((sum, l) => sum + (l.price || 0), 0);
+
+        const pendingOwners = users.filter((u) => u.role === 'owner' && u.status === 'pending_review');
+
         switch (activeTab) {
             case 0:
                 return (
@@ -258,10 +338,12 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                         totalUsersCount={users.length}
                         activeListingsCount={listings.filter((l) => l.status === 'active').length}
                         recentActivities={activities}
-                        onApproveListing={handleApproveListing}
-                        onRejectListing={handleRejectListing}
+                        pendingOwners={pendingOwners}
+                        onApproveOwner={handleApproveOwner}
+                        onRejectOwner={handleRejectOwner}
                         onSelectTab={(idx) => setActiveTab(idx)}
                         isDarkMode={isDarkMode}
+                        totalRevenue={totalRevenue}
                     />
                 );
             case 1:
@@ -269,6 +351,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                     <AdminUsersTab
                         users={users}
                         onToggleUserStatus={handleToggleUserStatus}
+                        onApproveOwner={handleApproveOwner}
+                        onRejectOwner={handleRejectOwner}
                         isDarkMode={isDarkMode}
                     />
                 );

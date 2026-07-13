@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
     StyleSheet,
     View,
@@ -15,6 +15,7 @@ import {
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Theme } from '../theme/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { supabase } from '../services/supabase';
 
 const { width } = Dimensions.get('window');
 
@@ -92,7 +93,7 @@ const AVAILABLE_PLACES = [
 ];
 
 // Local NLP Rules / Intent Solver acting as chatbot intelligence model training
-const queryChatbot = (queryText: string) => {
+const queryChatbot = (queryText: string, placesList: any[]) => {
     const query = queryText.toLowerCase().trim();
 
     // 1. Greetings: Hello, Hi, Hey, Yo
@@ -102,7 +103,7 @@ const queryChatbot = (queryText: string) => {
         };
     }
 
-    let filtered = [...AVAILABLE_PLACES];
+    let filtered = [...placesList];
     const appliedFilters: string[] = [];
 
     // Geographical location filter: Colombo, Hambantota, Moratuwa, Kelaniya etc.
@@ -186,19 +187,19 @@ Currently, UniStay only offers verified boarding places near the **University of
     const needsHotWater = query.includes('hot water') || query.includes('geyser') || query.includes('shower');
 
     if (needsWiFi) {
-        filtered = filtered.filter(p => p.features.some(f => f.toLowerCase().includes('wifi')));
+        filtered = filtered.filter(p => p.features.some((f: string) => f.toLowerCase().includes('wifi')));
         appliedFilters.push("WiFi");
     }
     if (needsParking) {
-        filtered = filtered.filter(p => p.features.some(f => f.toLowerCase().includes('park')));
+        filtered = filtered.filter(p => p.features.some((f: string) => f.toLowerCase().includes('park')));
         appliedFilters.push("Parking");
     }
     if (needsSecurity) {
-        filtered = filtered.filter(p => p.features.some(f => f.toLowerCase().includes('sec')));
+        filtered = filtered.filter(p => p.features.some((f: string) => f.toLowerCase().includes('sec')));
         appliedFilters.push("Security");
     }
     if (needsHotWater) {
-        filtered = filtered.filter(p => p.features.some(f => f.toLowerCase().includes('hot water')));
+        filtered = filtered.filter(p => p.features.some((f: string) => f.toLowerCase().includes('hot water')));
         appliedFilters.push("Hot Water");
     }
 
@@ -213,22 +214,30 @@ Currently, UniStay only offers verified boarding places near the **University of
     }
 
     // 6. Name matching
-    const placesMentioned: typeof AVAILABLE_PLACES = [];
-    if (query.includes('sunrise')) {
-        const match = AVAILABLE_PLACES.find(p => p.name.toLowerCase().includes('sunrise'));
-        if (match) placesMentioned.push(match);
-    }
-    if (query.includes('scholars')) {
-        const match = AVAILABLE_PLACES.find(p => p.name.toLowerCase().includes('scholars'));
-        if (match) placesMentioned.push(match);
-    }
-    if (query.includes('green valley') || query.includes('boys hostel')) {
-        const match = AVAILABLE_PLACES.find(p => p.name.toLowerCase().includes('green valley'));
-        if (match) placesMentioned.push(match);
-    }
-    if (query.includes('nelum mahal') || query.includes('ladies boarding')) {
-        const match = AVAILABLE_PLACES.find(p => p.name.toLowerCase().includes('nelum mahal'));
-        if (match) placesMentioned.push(match);
+    const placesMentioned: any[] = [];
+    placesList.forEach(p => {
+        if (query.includes(p.name.toLowerCase())) {
+            placesMentioned.push(p);
+        }
+    });
+
+    if (placesMentioned.length === 0) {
+        if (query.includes('sunrise')) {
+            const match = placesList.find(p => p.name.toLowerCase().includes('sunrise'));
+            if (match) placesMentioned.push(match);
+        }
+        if (query.includes('scholars')) {
+            const match = placesList.find(p => p.name.toLowerCase().includes('scholars'));
+            if (match) placesMentioned.push(match);
+        }
+        if (query.includes('green valley') || query.includes('boys hostel')) {
+            const match = placesList.find(p => p.name.toLowerCase().includes('green valley'));
+            if (match) placesMentioned.push(match);
+        }
+        if (query.includes('nelum mahal') || query.includes('ladies boarding')) {
+            const match = placesList.find(p => p.name.toLowerCase().includes('nelum mahal'));
+            if (match) placesMentioned.push(match);
+        }
     }
 
     if (placesMentioned.length > 0) {
@@ -255,7 +264,7 @@ Currently, UniStay only offers verified boarding places near the **University of
 
         return {
             replyText: errText,
-            comparisonData: AVAILABLE_PLACES.map(p => ({
+            comparisonData: placesList.map(p => ({
                 name: p.name,
                 price: p.price.replace('/month', '/mo'),
                 distance: p.distance + ` (${p.address.split(',').shift()})`,
@@ -304,6 +313,7 @@ interface StudentAIScreenProps {
 }
 
 export default function StudentAIScreen({ isDarkMode = false }: StudentAIScreenProps) {
+    const [places, setPlaces] = useState<any[]>(AVAILABLE_PLACES);
     const [messages, setMessages] = useState<Message[]>([
         {
             id: '1',
@@ -314,6 +324,38 @@ export default function StudentAIScreen({ isDarkMode = false }: StudentAIScreenP
     const [inputText, setInputText] = useState('');
     const [loading, setLoading] = useState(false);
     const flatListRef = useRef<FlatList>(null);
+
+    useEffect(() => {
+        const fetchRealPlaces = async () => {
+            try {
+                const { data: listingsData, error } = await supabase
+                    .from('listings')
+                    .select('*')
+                    .eq('status', 'active');
+
+                if (error) throw error;
+                if (listingsData && listingsData.length > 0) {
+                    const formatted = listingsData.map((item: any) => ({
+                        id: item.id,
+                        name: item.name,
+                        rating: (item.rating || 5.0).toString(),
+                        address: item.address,
+                        distance: '0.5 km',
+                        gender: item.category === 'boys' ? 'Boys Only' : item.category === 'girls' ? 'Girls Only' : 'Mixed',
+                        roomType: item.room_type === 'single' ? 'Single Room' : 'Shared Room',
+                        price: `Rs. ${item.price.toLocaleString()}/month`,
+                        features: item.photos && item.photos.length > 0 ? ['WiFi', 'Verified'] : ['WiFi'],
+                        extraFeatureCount: item.available_count || 1,
+                        university: 'University of Peradeniya',
+                    }));
+                    setPlaces(formatted);
+                }
+            } catch (err) {
+                console.error('AI Screen failed to load real boardings:', err);
+            }
+        };
+        fetchRealPlaces();
+    }, []);
 
     const handleSend = (textToSend: string) => {
         if (!textToSend.trim()) return;
@@ -330,7 +372,7 @@ export default function StudentAIScreen({ isDarkMode = false }: StudentAIScreenP
 
         // Query the local trained rules solver
         setTimeout(() => {
-            const { replyText, comparisonData } = queryChatbot(textToSend);
+            const { replyText, comparisonData } = queryChatbot(textToSend, places);
 
             const aiResponse: Message = {
                 id: (Date.now() + 1).toString(),

@@ -12,6 +12,7 @@ import {
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Theme } from '../theme/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { supabase } from '../services/supabase';
 
 const { width } = Dimensions.get('window');
 
@@ -25,6 +26,60 @@ export default function SettingsScreen({ isDarkMode = false, onToggleDarkMode }:
     const [pushNotifications, setPushNotifications] = useState(true);
     const [emailAlerts, setEmailAlerts] = useState(false);
     const [locationAccess, setLocationAccess] = useState(true);
+    const [loading, setLoading] = useState(false);
+
+    const handleChangePassword = async () => {
+        try {
+            setLoading(true);
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user || !user.email) {
+                Alert.alert('Error', 'No logged-in user session found.');
+                return;
+            }
+
+            const { error } = await supabase.auth.resetPasswordForEmail(user.email);
+            if (error) throw error;
+
+            Alert.alert(
+                'Success',
+                `A password reset email has been sent successfully to ${user.email}. Please follow the link in your email to change your password.`
+            );
+        } catch (error: any) {
+            Alert.alert('Error', error.message || 'Failed to send password reset email.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleDeleteAccount = async () => {
+        Alert.alert(
+            'Delete Account',
+            'Are you absolutely sure you want to permanently delete your account? This action is irreversible and will delete all your details, listings, and inquiries.',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            setLoading(true);
+                            // Call RPC function to delete current user and cascade delete properties
+                            const { error: deleteError } = await supabase.rpc('delete_user');
+                            if (deleteError) throw deleteError;
+
+                            // Sign out to clear session locally
+                            await supabase.auth.signOut();
+                            Alert.alert('Account Deleted', 'Your account and details have been permanently deleted.');
+                        } catch (error: any) {
+                            Alert.alert('Error', error.message || 'Failed to delete account.');
+                        } finally {
+                            setLoading(false);
+                        }
+                    },
+                },
+            ]
+        );
+    };
 
     return (
         <SafeAreaView style={[styles.container, isDarkMode && { backgroundColor: '#121212' }]} edges={['bottom']}>
@@ -126,7 +181,8 @@ export default function SettingsScreen({ isDarkMode = false, onToggleDarkMode }:
                 <View style={[styles.settingCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
                     <TouchableOpacity
                         style={[styles.rowItem, isDarkMode && { borderBottomColor: '#2b2b2b' }]}
-                        onPress={() => Alert.alert('Change Password', 'An email link will be sent to reset your password.')}
+                        onPress={handleChangePassword}
+                        disabled={loading}
                     >
                         <View style={{ flex: 1 }}>
                             <Text style={[styles.rowTitle, isDarkMode && { color: '#ffffff' }]}>Change Password</Text>
@@ -137,10 +193,8 @@ export default function SettingsScreen({ isDarkMode = false, onToggleDarkMode }:
 
                     <TouchableOpacity
                         style={[styles.rowItem, isDarkMode && { borderBottomColor: '#2b2b2b' }, { borderBottomWidth: 0, marginTop: 10 }]}
-                        onPress={() => Alert.alert('Delete Account', 'Are you sure you want to permanently delete your account?', [
-                            { text: 'Cancel', style: 'cancel' },
-                            { text: 'Delete', style: 'destructive', onPress: () => { } }
-                        ])}
+                        onPress={handleDeleteAccount}
+                        disabled={loading}
                     >
                         <View style={{ flex: 1 }}>
                             <Text style={[styles.rowTitle, isDarkMode && { color: '#ffffff' }]}>Delete Account</Text>

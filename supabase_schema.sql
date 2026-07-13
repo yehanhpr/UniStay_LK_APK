@@ -17,10 +17,12 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
 -- Profiles Policies
+DROP POLICY IF EXISTS "Allow public read access to profiles" ON public.profiles;
 CREATE POLICY "Allow public read access to profiles" 
     ON public.profiles FOR SELECT 
     USING (true);
 
+DROP POLICY IF EXISTS "Allow users to update own profile" ON public.profiles;
 CREATE POLICY "Allow users to update own profile" 
     ON public.profiles FOR UPDATE 
     USING (auth.uid() = id);
@@ -41,14 +43,17 @@ CREATE TABLE IF NOT EXISTS public.student_details (
 ALTER TABLE public.student_details ENABLE ROW LEVEL SECURITY;
 
 -- Student Details Policies
+DROP POLICY IF EXISTS "Allow profiles to select student details" ON public.student_details;
 CREATE POLICY "Allow profiles to select student details" 
     ON public.student_details FOR SELECT 
     USING (true);
 
+DROP POLICY IF EXISTS "Allow students to insert own details" ON public.student_details;
 CREATE POLICY "Allow students to insert own details" 
     ON public.student_details FOR INSERT 
     WITH CHECK (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Allow students to update own details" ON public.student_details;
 CREATE POLICY "Allow students to update own details" 
     ON public.student_details FOR UPDATE 
     USING (auth.uid() = id);
@@ -70,14 +75,17 @@ CREATE TABLE IF NOT EXISTS public.owner_details (
 ALTER TABLE public.owner_details ENABLE ROW LEVEL SECURITY;
 
 -- Owner Details Policies
+DROP POLICY IF EXISTS "Allow profiles to select owner details" ON public.owner_details;
 CREATE POLICY "Allow profiles to select owner details" 
     ON public.owner_details FOR SELECT 
     USING (true);
 
+DROP POLICY IF EXISTS "Allow owners to insert own details" ON public.owner_details;
 CREATE POLICY "Allow owners to insert own details" 
     ON public.owner_details FOR INSERT 
     WITH CHECK (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Allow owners to update own details" ON public.owner_details;
 CREATE POLICY "Allow owners to update own details" 
     ON public.owner_details FOR UPDATE 
     USING (auth.uid() = id);
@@ -95,13 +103,14 @@ BEGIN
     user_role := COALESCE(new.raw_user_meta_data->>'role', 'student');
     
     -- 1. Insert into public.profiles
-    INSERT INTO public.profiles (id, full_name, email, phone_number, role)
+    INSERT INTO public.profiles (id, full_name, email, phone_number, role, avatar_url)
     VALUES (
         new.id,
         COALESCE(new.raw_user_meta_data->>'full_name', ''),
         new.email,
         COALESCE(new.raw_user_meta_data->>'phone_number', ''),
-        user_role
+        user_role,
+        COALESCE(new.raw_user_meta_data->>'avatar_url', '')
     );
     
     -- 2. Insert into respective details table depending on the role
@@ -163,18 +172,22 @@ CREATE TABLE IF NOT EXISTS public.listings (
 ALTER TABLE public.listings ENABLE ROW LEVEL SECURITY;
 
 -- Listings Policies
+DROP POLICY IF EXISTS "Allow public read access to listings" ON public.listings;
 CREATE POLICY "Allow public read access to listings" 
     ON public.listings FOR SELECT 
     USING (true);
 
+DROP POLICY IF EXISTS "Allow owners to insert own listings" ON public.listings;
 CREATE POLICY "Allow owners to insert own listings" 
     ON public.listings FOR INSERT 
     WITH CHECK (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Allow owners to update own listings" ON public.listings;
 CREATE POLICY "Allow owners to update own listings" 
     ON public.listings FOR UPDATE 
     USING (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Allow owners to delete own listings" ON public.listings;
 CREATE POLICY "Allow owners to delete own listings" 
     ON public.listings FOR DELETE 
     USING (auth.uid() = owner_id);
@@ -195,6 +208,7 @@ CREATE TABLE IF NOT EXISTS public.inquiries (
 ALTER TABLE public.inquiries ENABLE ROW LEVEL SECURITY;
 
 -- Inquiries Policies
+DROP POLICY IF EXISTS "Allow users to read related inquiries" ON public.inquiries;
 CREATE POLICY "Allow users to read related inquiries" 
     ON public.inquiries FOR SELECT 
     USING (
@@ -202,10 +216,12 @@ CREATE POLICY "Allow users to read related inquiries"
         auth.uid() IN (SELECT owner_id FROM public.listings WHERE id = listing_id)
     );
 
+DROP POLICY IF EXISTS "Allow students to insert inquiries" ON public.inquiries;
 CREATE POLICY "Allow students to insert inquiries" 
     ON public.inquiries FOR INSERT 
     WITH CHECK (auth.uid() = sender_id);
 
+DROP POLICY IF EXISTS "Allow related users to update inquiries" ON public.inquiries;
 CREATE POLICY "Allow related users to update inquiries" 
     ON public.inquiries FOR UPDATE 
     USING (
@@ -229,16 +245,59 @@ CREATE TABLE IF NOT EXISTS public.notifications (
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
 -- Notifications Policies
+DROP POLICY IF EXISTS "Allow users to select own notifications" ON public.notifications;
 CREATE POLICY "Allow users to select own notifications" 
     ON public.notifications FOR SELECT 
     USING (auth.uid() = user_id);
 
 -- Allow system inserts for any verified users
+DROP POLICY IF EXISTS "Allow users to insert notifications" ON public.notifications;
 CREATE POLICY "Allow users to insert notifications" 
     ON public.notifications FOR INSERT 
     WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Allow users to update own notifications" ON public.notifications;
 CREATE POLICY "Allow users to update own notifications" 
     ON public.notifications FOR UPDATE 
     USING (auth.uid() = user_id);
+
+
+-- ========================================================
+-- 9. User Self Deletion RPC
+-- ========================================================
+CREATE OR REPLACE FUNCTION public.delete_user()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    DELETE FROM auth.users WHERE id = auth.uid();
+END;
+$$;
+
+
+-- ========================================================
+-- 10. Update Listings Table with Category, Room Type, and Capacity
+-- ========================================================
+ALTER TABLE public.listings ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'co-ed' CHECK (category IN ('boys', 'girls', 'co-ed'));
+ALTER TABLE public.listings ADD COLUMN IF NOT EXISTS room_type TEXT DEFAULT 'single' CHECK (room_type IN ('single', 'shared'));
+ALTER TABLE public.listings ADD COLUMN IF NOT EXISTS available_count INTEGER DEFAULT 1;
+
+-- Update profiles table with avatar_url
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+
+-- ========================================================
+-- 11. Schema Cache Reload RPC
+-- ========================================================
+CREATE OR REPLACE FUNCTION public.reload_schema_cache()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    NOTIFY pgrst, 'reload schema';
+END;
+$$;
+
+
 

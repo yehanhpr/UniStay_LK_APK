@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Theme } from '../../theme/theme';
+import * as DocumentPicker from 'expo-document-picker';
+import { supabase } from '../../services/supabase';
 
 const { width } = Dimensions.get('window');
 
@@ -63,6 +65,55 @@ export default function OwnerProfileTab({
     const [oldPassword, setOldPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+
+    const handlePickAvatar = async () => {
+        try {
+            const result = await DocumentPicker.getDocumentAsync({
+                type: ['image/*'],
+                copyToCacheDirectory: true,
+            });
+
+            if (!result.canceled && result.assets && result.assets.length > 0) {
+                const asset = result.assets[0];
+                if (asset.size && asset.size > 5 * 1024 * 1024) {
+                    Alert.alert('Error', 'File size exceeds the 5MB limit. Please select a smaller photo.');
+                    return;
+                }
+                setAvatarUrl(asset.uri);
+            }
+        } catch (error: any) {
+            Alert.alert('Error', 'Failed to pick profile picture. Please try again.');
+            console.error('Avatar picker error:', error);
+        }
+    };
+
+    const handleDeleteAccount = async () => {
+        Alert.alert(
+            'Delete Account',
+            'Are you absolutely sure you want to permanently delete your owner account? This action is irreversible and will delete all your details, listings, and inquiries.',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            const { error: deleteError } = await supabase.rpc('delete_user');
+                            if (deleteError) throw deleteError;
+
+                            // Sign out to clear session locally
+                            await supabase.auth.signOut();
+                            Alert.alert('Account Deleted', 'Your account and details have been permanently deleted.', [
+                                { text: 'OK', onPress: onLogout }
+                            ]);
+                        } catch (error: any) {
+                            Alert.alert('Error', error.message || 'Failed to delete account.');
+                        }
+                    },
+                },
+            ]
+        );
+    };
 
     const handleSaveProfile = () => {
         if (!fullName.trim() || !phone.trim() || !address.trim()) {
@@ -222,6 +273,12 @@ export default function OwnerProfileTab({
                 <Text style={styles.logoutText}>Sign Out</Text>
             </TouchableOpacity>
 
+            {/* Delete Account Button */}
+            <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteAccount}>
+                <Ionicons name="trash-outline" size={18} color="#dc2626" style={{ marginRight: 6 }} />
+                <Text style={styles.deleteButtonText}>Delete Account</Text>
+            </TouchableOpacity>
+
             <View style={{ height: 40 }} />
 
             {/* Modal: Edit Profile */}
@@ -251,11 +308,7 @@ export default function OwnerProfileTab({
                             </View>
                             <TouchableOpacity
                                 style={styles.changeAvatarBtn}
-                                onPress={() => {
-                                    const currentIndex = AVATAR_PRESETS.indexOf(avatarUrl);
-                                    const nextIndex = (currentIndex + 1) % AVATAR_PRESETS.length;
-                                    setAvatarUrl(AVATAR_PRESETS[nextIndex]);
-                                }}
+                                onPress={handlePickAvatar}
                             >
                                 <Ionicons name="camera" size={16} color="#ffffff" style={{ marginRight: 4 }} />
                                 <Text style={styles.changeAvatarBtnText}>Change Photo</Text>
@@ -527,6 +580,25 @@ const styles = StyleSheet.create({
         fontFamily: Theme.fonts.bodyBold,
         fontSize: 13,
         color: '#e11d48',
+        fontWeight: '700',
+    },
+    deleteButton: {
+        marginHorizontal: 20,
+        marginTop: 8,
+        marginBottom: 20,
+        height: 48,
+        backgroundColor: '#fef2f2',
+        borderWidth: 1,
+        borderColor: '#fee2e2',
+        borderRadius: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    deleteButtonText: {
+        fontFamily: Theme.fonts.bodyBold,
+        fontSize: 13,
+        color: '#dc2626',
         fontWeight: '700',
     },
     modalOverlay: {
