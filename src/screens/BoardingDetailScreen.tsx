@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     StyleSheet,
     View,
@@ -8,10 +8,12 @@ import {
     Alert,
     Dimensions,
     Image,
+    ActivityIndicator,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Theme } from '../theme/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { supabase } from '../services/supabase';
 
 const { width, height } = Dimensions.get('window');
 
@@ -20,104 +22,115 @@ interface BoardingDetailScreenProps {
     onBack: () => void;
 }
 
-// Full database matching the 4 boardings on student feed
-const BOARDING_DATABASE = {
-    '1': {
-        name: 'Sunrise Student Residence',
-        rating: '4.8',
-        reviews: '34 reviews',
-        address: 'Peradeniya Road, Kandy',
-        distance: '0.4 km away',
-        gender: 'Girls Only',
-        roomType: 'Single Room',
-        price: 'Rs. 8,500',
-        bedrooms: '1',
-        bathrooms: '1',
-        floor: '2nd',
-        description: 'A peaceful girls-only residence near University of Peradeniya. Fully furnished with 24/7 security, reliable WiFi, and a dedicated study lounge.',
-        amenities: [
-            { icon: 'wifi-outline', name: 'WiFi' },
-            { icon: 'car-outline', name: 'Parking' },
-            { icon: 'shield-checkmark-outline', name: 'Security' },
-            { icon: 'thermometer-outline', name: 'Hot Water' },
-            { icon: 'book-outline', name: 'Study Room' },
-        ],
-        owner: 'Mrs. Kumari Perera',
-    },
-    '2': {
-        name: 'Green Valley Boys Hostel',
-        rating: '4.5',
-        reviews: '18 reviews',
-        address: 'Gatambe, Kandy',
-        distance: '0.9 km away',
-        gender: 'Boys Only',
-        roomType: 'Shared Room',
-        price: 'Rs. 6,500',
-        bedrooms: '2',
-        bathrooms: '2',
-        floor: '1st',
-        description: 'Convenient boys-only hostel situated in Gatambe with study desk setups. Close to public transports and local food stalls.',
-        amenities: [
-            { icon: 'wifi-outline', name: 'WiFi' },
-            { icon: 'shield-checkmark-outline', name: 'Security' },
-            { icon: 'thermometer-outline', name: 'Hot Water' },
-        ],
-        owner: 'Mr. Sunil Shantha',
-    },
-    '3': {
-        name: 'Scholars Inn',
-        rating: '4.9',
-        reviews: '41 reviews',
-        address: 'Ampitiya, Kandy',
-        distance: '1.2 km away',
-        gender: 'Mixed',
-        roomType: 'Single Room',
-        price: 'Rs. 9,200',
-        bedrooms: '1',
-        bathrooms: '1',
-        floor: '3rd',
-        description: 'Stylish study quarters with scenic views of Kandy hills. Ideal for engineering and sciences students seeking a quiet writing study space.',
-        amenities: [
-            { icon: 'wifi-outline', name: 'WiFi' },
-            { icon: 'car-outline', name: 'Parking' },
-            { icon: 'shield-checkmark-outline', name: 'Security' },
-            { icon: 'fitness-outline', name: 'Gym Access' },
-        ],
-        owner: 'Dr. Rohan De Silva',
-    },
-    '4': {
-        name: 'Nelum Mahal Ladies Boarding',
-        rating: '4.7',
-        reviews: '12 reviews',
-        address: 'Dharmaraja Road, Kandy',
-        distance: '2.0 km away',
-        gender: 'Girls Only',
-        roomType: 'Shared Room',
-        price: 'Rs. 8,000',
-        bedrooms: '2',
-        bathrooms: '1',
-        floor: 'Ground',
-        description: 'Spacious ladies boarding place with home-cooked meals option, private lockers, and backup generator support.',
-        amenities: [
-            { icon: 'wifi-outline', name: 'WiFi' },
-            { icon: 'shield-checkmark-outline', name: 'Security' },
-            { icon: 'thermometer-outline', name: 'Hot Water' },
-            { icon: 'leaf-outline', name: 'Garden Access' },
-        ],
-        owner: 'Mrs. Nelum Bandara',
-    },
-};
-
 export default function BoardingDetailScreen({ placeId, onBack }: BoardingDetailScreenProps) {
-    const data = BOARDING_DATABASE[placeId as keyof typeof BOARDING_DATABASE] || BOARDING_DATABASE['1'];
-    const [saved, setSaved] = useState(placeId === '1' || placeId === '3'); // sunrise & scholars are marked saved by default in profile mockup
+    const [listing, setListing] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
+    const [saved, setSaved] = useState(false);
 
-    const handleRequestViewing = () => {
-        Alert.alert(
-            'Request Submitted',
-            `Your viewing request for ${data.name} has been sent to ${data.owner}. You will receive a notification once confirmed.`
-        );
+    useEffect(() => {
+        const fetchDetail = async () => {
+            try {
+                setLoading(true);
+                const { data, error } = await supabase
+                    .from('listings')
+                    .select('*, profiles(full_name, phone_number, email)')
+                    .eq('id', placeId)
+                    .single();
+
+                if (error) throw error;
+                if (data) {
+                    setListing({
+                        name: data.name,
+                        rating: (data.rating || 5.0).toString(),
+                        reviews: '0 reviews',
+                        address: data.address,
+                        distance: 'Nearby',
+                        gender: 'Mixed',
+                        roomType: 'Room/Home',
+                        price: `Rs. ${data.price.toLocaleString()}`,
+                        bedrooms: '1',
+                        bathrooms: '1',
+                        floor: '1st',
+                        description: 'A beautiful boarding place listed on UniStay. Fully optimized for nearby university students, providing direct access to public transport, study setups, and proper utilities.',
+                        amenities: [
+                            { icon: 'wifi-outline', name: 'WiFi' },
+                            { icon: 'shield-checkmark-outline', name: 'Security' },
+                        ],
+                        ownerName: data.profiles?.full_name || 'Landlord',
+                        ownerPhone: data.profiles?.phone_number || '+94 77 123 4567',
+                        photos: data.photos || [],
+                    });
+                }
+            } catch (err) {
+                console.error('Error fetching boarding detail:', err);
+                Alert.alert('Error', 'Failed to load boarding details.');
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchDetail();
+    }, [placeId]);
+
+    const handleRequestViewing = async () => {
+        try {
+            const { data: user } = await supabase.auth.getUser();
+            if (!user.user) {
+                Alert.alert('Error', 'Please sign in first.');
+                return;
+            }
+
+            const { error: inquiryErr } = await supabase.from('inquiries').insert({
+                listing_id: placeId,
+                sender_id: user.user.id,
+                message: `Hi, I am interested in viewing your property: ${listing.name}. Please contact me back.`,
+                status: 'new',
+            });
+
+            if (inquiryErr) throw inquiryErr;
+
+            // Notify Listing Owner
+            const { data: lst } = await supabase.from('listings').select('owner_id').eq('id', placeId).single();
+            if (lst?.owner_id) {
+                await supabase.from('notifications').insert({
+                    user_id: lst.owner_id,
+                    title: 'New Inquiry',
+                    body: `A student has requested a viewing for your property: ${listing.name}.`,
+                    read: false
+                });
+            }
+
+            Alert.alert(
+                'Request Submitted',
+                `Your viewing request for ${listing.name} has been sent successfully to ${listing.ownerName}.`
+            );
+        } catch (e: any) {
+            console.error(e);
+            Alert.alert('Error', e.message || 'Failed to submit request.');
+        }
     };
+
+    if (loading) {
+        return (
+            <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+                <ActivityIndicator size="large" color={Theme.colors.primary} />
+                <Text style={{ marginTop: 10, color: Theme.colors.textMuted }}>Loading property details...</Text>
+            </View>
+        );
+    }
+
+    if (!listing) {
+        return (
+            <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+                <Text style={{ color: Theme.colors.textMuted }}>Property details could not be found.</Text>
+                <TouchableOpacity onPress={onBack} style={{ marginTop: 20, padding: 10, backgroundColor: Theme.colors.primary, borderRadius: 8 }}>
+                    <Text style={{ color: '#ffffff' }}>Go Back</Text>
+                </TouchableOpacity>
+            </View>
+        );
+    }
+
+    const data = listing;
+
 
     return (
         <View style={styles.container}>
@@ -209,7 +222,7 @@ export default function BoardingDetailScreen({ placeId, onBack }: BoardingDetail
                     <Text style={styles.sectionHeading}>Amenities</Text>
 
                     <View style={styles.amenitiesGrid}>
-                        {data.amenities.map((item, idx) => (
+                        {data.amenities.map((item: any, idx: number) => (
                             <View key={idx} style={styles.amenityRow}>
                                 <Ionicons name={item.icon as any} size={18} color={Theme.colors.primary} style={styles.amenityIcon} />
                                 <Text style={styles.amenityName}>{item.name}</Text>

@@ -13,6 +13,7 @@ import OwnerDashboard from './src/screens/OwnerDashboard';
 import AdminDashboard from './src/screens/AdminDashboard';
 import AdminLoginScreen from './src/screens/AdminLoginScreen';
 import { supabase } from './src/services/supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type ScreenState =
     | 'splash'
@@ -41,85 +42,76 @@ export default function App() {
 
     // Check session on startup and bind auth listener
     useEffect(() => {
+        let authSubscription: any = null;
         const checkSession = async () => {
             try {
-                const { data: { session } } = await supabase.auth.getSession();
-                setSession(session);
-                if (session && session.user) {
-                    // Check session recency (7 days)
-                    const lastSignIn = session.user.last_sign_in_at ? new Date(session.user.last_sign_in_at) : null;
-                    if (lastSignIn) {
-                        const now = new Date();
-                        const elapsedMs = now.getTime() - lastSignIn.getTime();
-                        const elapsedDays = elapsedMs / (1000 * 60 * 60 * 24);
-                        if (elapsedDays > 7) {
-                            await supabase.auth.signOut();
-                            setNextScreen('login');
-                            return;
-                        }
-                    }
+                // Clear any stored session to ensure the login screen is always shown on launch
+                await supabase.auth.signOut();
 
-                    // Fetch user role from database
-                    const { data: profile, error } = await supabase
+                // Check if onboarding completed
+                const hasCompletedOnboarding = await AsyncStorage.getItem('hasCompletedOnboarding');
+                if (hasCompletedOnboarding === 'true') {
+                    setNextScreen('login');
+                } else {
+                    setNextScreen('onboarding');
+                }
+            } catch (err) {
+                console.log('Session lookup error:', err);
+                setNextScreen('login');
+            } finally {
+                setAuthLoading(false);
+            }
+
+            const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+                setSession(session);
+                if (event === 'SIGNED_OUT') {
+                    setCurrentScreen(prev => prev === 'splash' ? 'splash' : 'login');
+                    setNextScreen('login');
+                } else if (event === 'SIGNED_IN' && session) {
+                    // Fetch profiles role to route
+                    const { data: profile } = await supabase
                         .from('profiles')
                         .select('role')
                         .eq('id', session.user.id)
                         .single();
 
-                    if (!error && profile) {
+                    if (profile) {
                         const role = profile.role;
+                        let targetScreen: ScreenState = 'login';
                         if (role === 'student') {
-                            setNextScreen('student_dashboard');
+                            targetScreen = 'student_dashboard';
                         } else if (role === 'owner') {
-                            setNextScreen('owner_dashboard');
+                            targetScreen = 'owner_dashboard';
                         } else if (role === 'admin') {
-                            setNextScreen('admin_dashboard');
-                        } else {
-                            setNextScreen('login');
+                            targetScreen = 'admin_dashboard';
                         }
-                    } else {
-                        setNextScreen('login');
+
+                        setCurrentScreen(prev => prev === 'splash' ? 'splash' : targetScreen);
+                        setNextScreen(targetScreen);
                     }
                 }
-            } catch (err) {
-                console.log('Session lookup error:', err);
-            } finally {
-                setAuthLoading(false);
-            }
+            });
+            authSubscription = data.subscription;
         };
 
         checkSession();
 
-        // Listen for Auth changes (Sign In / Out)
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-            setSession(session);
-            if (event === 'SIGNED_OUT') {
-                setCurrentScreen('login');
-            } else if (event === 'SIGNED_IN' && session) {
-                // Fetch profiles role to route
-                const { data: profile } = await supabase
-                    .from('profiles')
-                    .select('role')
-                    .eq('id', session.user.id)
-                    .single();
-
-                if (profile) {
-                    const role = profile.role;
-                    if (role === 'student') {
-                        setCurrentScreen('student_dashboard');
-                    } else if (role === 'owner') {
-                        setCurrentScreen('owner_dashboard');
-                    } else if (role === 'admin') {
-                        setCurrentScreen('admin_dashboard');
-                    }
-                }
-            }
-        });
-
         return () => {
-            subscription.unsubscribe();
+            if (authSubscription) {
+                authSubscription.unsubscribe();
+            }
         };
     }, []);
+
+    const handleOnboardingComplete = async () => {
+        try {
+            await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
+        } catch (err) {
+            console.log('Failed to save onboarding completion:', err);
+        }
+        setCurrentScreen('login');
+        setNextScreen('login');
+    };
 
     const handleLoginSuccess = (role: 'student' | 'owner' | 'admin') => {
         if (role === 'student') {
@@ -144,7 +136,7 @@ export default function App() {
         case 'splash':
             return <SplashScreen onAnimationComplete={() => setCurrentScreen(nextScreen)} />;
         case 'onboarding':
-            return <OnboardingScreen onComplete={() => setCurrentScreen('login')} />;
+            return <OnboardingScreen onComplete={handleOnboardingComplete} />;
         case 'login':
             return (
                 <LoginScreen
@@ -158,14 +150,20 @@ export default function App() {
             return (
                 <StudentSignUpScreen
                     onBack={() => setCurrentScreen('login')}
-                    onSignUpSuccess={() => setCurrentScreen('student_dashboard')}
+                    onSignUpSuccess={(newSession) => {
+                        if (newSession) setSession(newSession);
+                        setCurrentScreen('student_dashboard');
+                    }}
                 />
             );
         case 'owner_signup':
             return (
                 <OwnerSignUpScreen
                     onBack={() => setCurrentScreen('login')}
-                    onSignUpSuccess={() => setCurrentScreen('owner_dashboard')}
+                    onSignUpSuccess={(newSession) => {
+                        if (newSession) setSession(newSession);
+                        setCurrentScreen('owner_dashboard');
+                    }}
                 />
             );
         case 'student_dashboard':

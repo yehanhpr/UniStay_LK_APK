@@ -92,7 +92,11 @@ export default function LoginScreen({
 
             onLoginSuccess(finalRole);
         } catch (error: any) {
-            Alert.alert('Login Failed', error.message || 'An error occurred.');
+            let userMsg = error.message || 'An error occurred.';
+            if (userMsg.includes('Invalid login credentials') || userMsg === 'Invalid login credentials') {
+                userMsg = 'Incorrect email or password. Please check your credentials and try again.';
+            }
+            Alert.alert('Login Failed', userMsg);
         } finally {
             setLoading(false);
         }

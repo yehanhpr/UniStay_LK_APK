@@ -15,6 +15,7 @@ import { Theme } from '../theme/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MapView, { Marker, Callout } from 'react-native-maps';
 import * as Location from 'expo-location';
+import { supabase } from '../services/supabase';
 
 // Import newly created sub-screens
 import StudentProfileScreen from './StudentProfileScreen';
@@ -29,67 +30,6 @@ interface StudentDashboardProps {
     onLogout: () => void;
 }
 
-const AVAILABLE_PLACES = [
-    {
-        id: '1',
-        name: 'Sunrise Student Residence',
-        rating: '4.8',
-        address: 'Peradeniya Road, Kandy',
-        distance: '0.4 km',
-        gender: 'Girls Only',
-        roomType: 'Single Room',
-        price: 'Rs. 8,500/month',
-        features: ['WiFi', 'Parking', 'Security'],
-        extraFeatureCount: 2,
-        university: 'University of Peradeniya',
-        latitude: 7.275,
-        longitude: 80.605,
-    },
-    {
-        id: '2',
-        name: 'Green Valley Boys Hostel',
-        rating: '4.5',
-        address: 'Gatambe, Kandy',
-        distance: '0.9 km',
-        gender: 'Boys Only',
-        price: 'Rs. 6,500/month',
-        features: ['WiFi', 'Security', 'Hot Water'],
-        extraFeatureCount: 1,
-        university: 'University of Peradeniya',
-        latitude: 7.271,
-        longitude: 80.601,
-    },
-    {
-        id: '3',
-        name: 'Scholars Inn',
-        rating: '4.9',
-        address: 'Ampitiya, Kandy',
-        distance: '1.2 km',
-        gender: 'Mixed',
-        roomType: 'Single Room',
-        price: 'Rs. 9,200/month',
-        features: ['WiFi', 'Parking', 'Security'],
-        extraFeatureCount: 3,
-        university: 'University of Peradeniya',
-        latitude: 7.283,
-        longitude: 80.648,
-    },
-    {
-        id: '4',
-        name: 'Nelum Mahal Ladies Boarding',
-        rating: '4.7',
-        address: 'Dharmaraja Road, Kandy',
-        distance: '2.0 km',
-        gender: 'Girls Only',
-        price: 'Rs. 8,000/month',
-        features: ['WiFi', 'Security', 'Hot Water'],
-        extraFeatureCount: 2,
-        university: 'University of Peradeniya',
-        latitude: 7.291,
-        longitude: 80.641,
-    },
-];
-
 export default function StudentDashboard({ session, onLogout }: StudentDashboardProps) {
     const [activeTab, setActiveTab] = useState<'home' | 'map' | 'ai' | 'profile' | 'settings'>('home');
     const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null);
@@ -101,6 +41,17 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
     // Live Geolocation state
     const [userLocation, setUserLocation] = useState<Location.LocationObject | null>(null);
     const [locationError, setLocationError] = useState<string | null>(null);
+
+    // Dynamic database state
+    const [places, setPlaces] = useState<any[]>([]);
+    const [placesLoading, setPlacesLoading] = useState(true);
+    const [studentProfile, setStudentProfile] = useState<{
+        fullName: string;
+        email: string;
+        phone: string;
+        university: string;
+    } | null>(null);
+    const [notifications, setNotifications] = useState<any[]>([]);
 
     useEffect(() => {
         (async () => {
@@ -119,6 +70,92 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
         })();
     }, []);
 
+    const fetchDashboardData = async () => {
+        try {
+            setPlacesLoading(true);
+
+            // Fetch active listings from Supabase
+            const { data: listingsData, error: listingsError } = await supabase
+                .from('listings')
+                .select('*')
+                .eq('status', 'active');
+
+            if (listingsError) throw listingsError;
+
+            if (listingsData) {
+                const formatted = listingsData.map((item: any) => ({
+                    id: item.id,
+                    name: item.name,
+                    address: item.address,
+                    price: `Rs. ${item.price.toLocaleString()}/month`,
+                    rawPrice: item.price,
+                    rating: (item.rating || 5.0).toString(),
+                    gender: 'Mixed', // Default
+                    roomType: 'Room',
+                    features: item.photos && item.photos.length > 0 ? ['WiFi', 'Verified'] : ['WiFi'],
+                    extraFeatureCount: 0,
+                    university: 'University of Peradeniya',
+                    latitude: item.latitude || 7.2906,
+                    longitude: item.longitude || 80.6337,
+                    photos: item.photos || [],
+                    distance: '0.5 km', // Placeholder distance calculation helper
+                }));
+                setPlaces(formatted);
+            }
+
+            // Fetch student profile details from Supabase tables
+            if (session?.user?.id) {
+                const { data: dbProfile, error: profileErr } = await supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', session.user.id)
+                    .single();
+
+                if (!profileErr && dbProfile) {
+                    const { data: dbDetails } = await supabase
+                        .from('student_details')
+                        .select('*')
+                        .eq('id', session.user.id)
+                        .single();
+
+                    setStudentProfile({
+                        fullName: dbProfile.full_name || '',
+                        email: dbProfile.email || session.user.email || '',
+                        phone: dbProfile.phone_number || '',
+                        university: dbDetails?.university || 'University of Peradeniya',
+                    });
+                }
+
+                // Fetch real notifications
+                const { data: notifData } = await supabase
+                    .from('notifications')
+                    .select('*')
+                    .eq('user_id', session.user.id)
+                    .order('created_at', { ascending: false });
+
+                if (notifData) {
+                    setNotifications(notifData.map((n: any) => ({
+                        id: n.id,
+                        title: n.title,
+                        body: n.body,
+                        time: new Date(n.created_at).toLocaleDateString(),
+                        read: n.read,
+                    })));
+                } else {
+                    setNotifications([]);
+                }
+            }
+        } catch (err) {
+            console.error('Error fetching dashboard data:', err);
+        } finally {
+            setPlacesLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchDashboardData();
+    }, [session?.user?.id]);
+
     const getMapRegion = () => {
         if (userLocation) {
             return {
@@ -136,43 +173,38 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
         };
     };
 
-    // Initial student notifications state
-    const [notifications, setNotifications] = useState([
-        {
-            id: 'sn1',
-            title: 'Booking Confirmed',
-            body: 'Kumari Perera approved your inquiry for Sunrise Student Residence.',
-            time: '10 mins ago',
-            read: false,
-        },
-        {
-            id: 'sn2',
-            title: 'New Room Match',
-            body: 'A new Girls Only Single Room listed near Peradeniya Road.',
-            time: '2 hrs ago',
-            read: false,
-        },
-        {
-            id: 'sn3',
-            title: 'AI Assistant Tip',
-            body: 'Say hello to our AI Finder assistant to get matches!',
-            time: 'Yesterday',
-            read: true,
-        },
-    ]);
-
     const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
 
-    const handleMarkAllNotificationsRead = () => {
+    const handleMarkAllNotificationsRead = async () => {
+        try {
+            if (session?.user?.id) {
+                await supabase
+                    .from('notifications')
+                    .update({ read: true })
+                    .eq('user_id', session.user.id);
+            }
+        } catch (e) {
+            console.error(e);
+        }
         setNotifications(notifications.map((n) => ({ ...n, read: true })));
     };
 
-    const handleClearNotifications = () => {
+    const handleClearNotifications = async () => {
+        try {
+            if (session?.user?.id) {
+                await supabase
+                    .from('notifications')
+                    .delete()
+                    .eq('user_id', session.user.id);
+            }
+        } catch (e) {
+            console.error(e);
+        }
         setNotifications([]);
     };
 
     // Filter results based on search input & horizontal category filter
-    const filteredPlaces = AVAILABLE_PLACES.filter((place) => {
+    const filteredPlaces = places.filter((place) => {
         const query = searchQuery.toLowerCase().trim();
         const matchesSearch = place.name.toLowerCase().includes(query) ||
             place.address.toLowerCase().includes(query) ||
@@ -195,7 +227,10 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
         return (
             <BoardingDetailScreen
                 placeId={selectedDetailId}
-                onBack={() => setSelectedDetailId(null)}
+                onBack={() => {
+                    setSelectedDetailId(null);
+                    fetchDashboardData(); // Refresh list on detail return
+                }}
             />
         );
     }
@@ -209,6 +244,7 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                         onLogout={onLogout}
                         onViewSavedPlace={(pid) => setSelectedDetailId(pid)}
                         isDarkMode={isDarkMode}
+                        studentProfile={studentProfile}
                     />
                 );
             case 'settings':
@@ -227,6 +263,7 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                 return renderHomeTab();
         }
     };
+
 
     // Full screen Map layout Tab
     const renderFullMapTab = () => {
@@ -250,7 +287,7 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                         />
                     )}
 
-                    {AVAILABLE_PLACES.map((place) => {
+                    {places.map((place: any) => {
                         const lat = place.latitude;
                         const lng = place.longitude;
                         if (!lat || !lng) return null;
@@ -389,7 +426,7 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                                 pinColor="blue"
                             />
                         )}
-                        {AVAILABLE_PLACES.map((place) => {
+                        {places.map((place: any) => {
                             const lat = place.latitude;
                             const lng = place.longitude;
                             if (!lat || !lng) return null;
@@ -415,7 +452,7 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
 
                 {/* Grid items */}
                 <View style={styles.listingsGrid}>
-                    {filteredPlaces.map((place) => {
+                    {filteredPlaces.map((place: any) => {
                         const isGirls = place.gender === 'Girls Only';
                         const isBoys = place.gender === 'Boys Only';
                         return (
@@ -455,7 +492,7 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
 
                                     {/* Features mini pills */}
                                     <View style={styles.cardPillRow}>
-                                        {place.features.slice(0, 2).map((feat, fidx) => (
+                                        {place.features.slice(0, 2).map((feat: string, fidx: number) => (
                                             <View key={fidx} style={[styles.descPill, isDarkMode && { backgroundColor: '#14532d' }]}>
                                                 <Text style={[styles.descPillText, isDarkMode && { color: '#ffffff' }]}>{feat}</Text>
                                             </View>

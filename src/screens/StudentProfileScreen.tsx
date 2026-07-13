@@ -19,24 +19,27 @@ interface StudentProfileScreenProps {
     onLogout: () => void;
     onViewSavedPlace: (placeId: string) => void;
     isDarkMode: boolean;
+    studentProfile: {
+        fullName: string;
+        email: string;
+        phone: string;
+        university: string;
+    } | null;
 }
 
-export default function StudentProfileScreen({ onLogout, onViewSavedPlace, isDarkMode }: StudentProfileScreenProps) {
+export default function StudentProfileScreen({
+    onLogout,
+    onViewSavedPlace,
+    isDarkMode,
+    studentProfile,
+}: StudentProfileScreenProps) {
 
-    const savedPlaces = [
-        {
-            id: '1',
-            name: 'Sunrise Student Residence',
-            price: 'Rs. 8,500/month',
-            imagePlaceholderIcon: 'bed' as const,
-        },
-        {
-            id: '3',
-            name: 'Scholars Inn',
-            price: 'Rs. 9,200/month',
-            imagePlaceholderIcon: 'business' as const,
-        }
-    ];
+    const savedPlaces: any[] = [];
+
+    const profileName = studentProfile?.fullName || 'Student Name';
+    const email = studentProfile?.email || '';
+    const phone = studentProfile?.phone || '';
+    const universityName = studentProfile?.university || 'University of Peradeniya';
 
     return (
         <SafeAreaView style={[styles.container, isDarkMode && { backgroundColor: '#121212' }]} edges={['bottom']}>
@@ -55,7 +58,7 @@ export default function StudentProfileScreen({ onLogout, onViewSavedPlace, isDar
                         </View>
 
                         <View style={styles.nameBlock}>
-                            <Text style={[styles.profileName, isDarkMode && { color: '#ffffff' }]}>Kasun Perera</Text>
+                            <Text style={[styles.profileName, isDarkMode && { color: '#ffffff' }]} numberOfLines={1}>{profileName}</Text>
                             <View style={[styles.roleBadge, isDarkMode && { backgroundColor: '#2d2d2d' }]}>
                                 <Text style={[styles.roleText, isDarkMode && { color: '#888888' }]}>Student</Text>
                             </View>
@@ -65,10 +68,11 @@ export default function StudentProfileScreen({ onLogout, onViewSavedPlace, isDar
 
                 {/* College Info Card */}
                 <View style={[styles.infoCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>
-                    <Text style={[styles.cardSectionTitle, isDarkMode && { color: '#ffffff' }]}>University</Text>
-                    <Text style={[styles.universityName, isDarkMode && { color: '#ffffff' }]}>University of Peradeniya</Text>
-                    <Text style={[styles.universityFaculty, isDarkMode && { color: '#aaaaaa' }]}>Faculty of Engineering · Year 2</Text>
+                    <Text style={[styles.cardSectionTitle, isDarkMode && { color: '#ffffff' }]}>University / College</Text>
+                    <Text style={[styles.universityName, isDarkMode && { color: '#ffffff' }]}>{universityName}</Text>
+                    <Text style={[styles.universityFaculty, isDarkMode && { color: '#aaaaaa' }]}>{email} · {phone}</Text>
                 </View>
+
 
                 {/* Saved Places Card */}
                 <View style={[styles.infoCard, isDarkMode && { backgroundColor: '#1a1a1a', borderColor: '#2b2b2b' }]}>

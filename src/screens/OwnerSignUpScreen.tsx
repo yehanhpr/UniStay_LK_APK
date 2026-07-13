@@ -21,7 +21,7 @@ const { width } = Dimensions.get('window');
 
 interface OwnerSignUpScreenProps {
     onBack: () => void;
-    onSignUpSuccess: () => void;
+    onSignUpSuccess: (session: any) => void;
 }
 
 export default function OwnerSignUpScreen({ onBack, onSignUpSuccess }: OwnerSignUpScreenProps) {
@@ -101,7 +101,7 @@ export default function OwnerSignUpScreen({ onBack, onSignUpSuccess }: OwnerSign
             if (!authData.user) throw new Error('Sign up failed.');
 
             Alert.alert('Registration Submitted', 'Your Owner account was created under review! We will send you an SMS once verified.', [
-                { text: 'OK', onPress: onSignUpSuccess },
+                { text: 'OK', onPress: () => onSignUpSuccess(authData.session) },
             ]);
         } catch (error: any) {
             Alert.alert('Registration Failed', error.message || 'An error occurred.');

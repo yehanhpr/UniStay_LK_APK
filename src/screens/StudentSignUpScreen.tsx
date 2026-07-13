@@ -21,7 +21,7 @@ const { width } = Dimensions.get('window');
 
 interface StudentSignUpScreenProps {
     onBack: () => void;
-    onSignUpSuccess: () => void;
+    onSignUpSuccess: (session: any) => void;
 }
 
 const PREFERENCE_OPTIONS = [
@@ -96,7 +96,7 @@ export default function StudentSignUpScreen({ onBack, onSignUpSuccess }: Student
             if (!authData.user) throw new Error('Sign up failed.');
 
             Alert.alert('Success', 'Student Account Created Successfully! Welcome to UniStay.', [
-                { text: 'OK', onPress: onSignUpSuccess },
+                { text: 'OK', onPress: () => onSignUpSuccess(authData.session) },
             ]);
         } catch (error: any) {
             Alert.alert('Registration Failed', error.message || 'An error occurred.');

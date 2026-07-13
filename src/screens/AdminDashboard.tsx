@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     StyleSheet,
     View,
@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Theme } from '../theme/theme';
+import { supabase } from '../services/supabase';
 
 // Import sub tabs
 import AdminDashboardTab, { Listing, Activity } from './admin/AdminDashboardTab';
@@ -33,178 +34,73 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
     const [notifModalVisible, setNotifModalVisible] = useState(false);
 
     // CENTRAL STATE SYSTEM
-    const [listings, setListings] = useState<Listing[]>([
-        {
-            id: 'l1',
-            name: 'Sunrise Student Residence',
-            hostName: 'Mrs. Kumari Perera',
-            address: 'Peradeniya Road, Kandy',
-            price: 8500,
-            status: 'active',
-            rating: 4.8,
-        },
-        {
-            id: 'l2',
-            name: 'Green Valley Boys Hostel',
-            hostName: 'Mr. Nimal Silva',
-            address: 'Gatambe, Kandy',
-            price: 6500,
-            status: 'active',
-            rating: 4.2,
-        },
-        {
-            id: 'l3',
-            name: 'Scholars Inn',
-            hostName: 'Mr. Pradeep Fernando',
-            address: 'Ampitiya, Kandy',
-            price: 9200,
-            status: 'active',
-            rating: 4.5,
-        },
-        {
-            id: 'l4',
-            name: 'Campus Corner Rooms',
-            hostName: 'Mr. Kamal Jayasuriya',
-            address: 'Rajapihilla Mawatha, Kandy',
-            price: 7000,
-            status: 'pending',
-            rating: 0.0,
-        },
-        {
-            id: 'l5',
-            name: 'Nelum Mahal Ladies Boarding',
-            hostName: 'Mrs. Anoma Wickramasinghe',
-            address: 'Dharmaraja Road, Kandy',
-            price: 8000,
-            status: 'active',
-            rating: 4.6,
-        },
-        {
-            id: 'l6',
-            name: 'The Study Nest',
-            hostName: 'Mr. Sanjaya Rathnayake',
-            address: 'Katugastota, Kandy',
-            price: 7800,
-            status: 'rejected',
-            rating: 0.0,
-        },
-    ]);
+    const [listings, setListings] = useState<Listing[]>([]);
+    const [reports, setReports] = useState<Report[]>([]);
+    const [users, setUsers] = useState<User[]>([]);
+    const [activities, setActivities] = useState<Activity[]>([]);
+    const [notifications, setNotifications] = useState<any[]>([]);
 
-    const [reports, setReports] = useState<Report[]>([
-        {
-            id: 'r1',
-            title: 'Misleading Photos',
-            listingName: 'Campus Corner Rooms',
-            reporterName: 'Kasun Perera',
-            reportedAgo: '2 hrs ago',
-            status: 'open',
-        },
-        {
-            id: 'r2',
-            title: 'Wrong Price Listed',
-            listingName: 'Green Valley Boys Hostel',
-            reporterName: 'Amali Fernando',
-            reportedAgo: '1 day ago',
-            status: 'reviewing',
-        },
-        {
-            id: 'r3',
-            title: 'Owner Unresponsive',
-            listingName: 'Scholars Inn',
-            reporterName: 'Thilina Silva',
-            reportedAgo: '3 days ago',
-            status: 'resolved',
-        },
-    ]);
+    const fetchAdminData = async () => {
+        try {
+            // Fetch users from profiles table
+            const { data: profilesData } = await supabase
+                .from('profiles')
+                .select('*, student_details(university), owner_details(property_address)');
 
-    const [users, setUsers] = useState<User[]>([
-        {
-            id: 'u1',
-            fullName: 'Amali Fernando',
-            email: 'amali@student.pdn.ac.lk',
-            role: 'student',
-            status: 'active',
-            registeredAgo: '1 hr ago',
-        },
-        {
-            id: 'u2',
-            fullName: 'Mrs. Kumari Perera',
-            email: 'kumari.perera@gmail.com',
-            role: 'owner',
-            status: 'active',
-            registeredAgo: '5 min ago',
-        },
-        {
-            id: 'u3',
-            fullName: 'Kasun Perera',
-            email: 'kasun.p@student.pdn.ac.lk',
-            role: 'student',
-            status: 'active',
-            registeredAgo: '3 days ago',
-        },
-        {
-            id: 'u4',
-            fullName: 'Mr. Nimal Silva',
-            email: 'nimal.silva@yahoo.com',
-            role: 'owner',
-            status: 'active',
-            registeredAgo: '1 week ago',
-        },
-        {
-            id: 'u5',
-            fullName: 'Hostel Abuser Student',
-            email: 'spammer@student.pdn.ac.lk',
-            role: 'student',
-            status: 'suspended',
-            registeredAgo: '2 weeks ago',
-        },
-    ]);
+            if (profilesData) {
+                setUsers(profilesData.map((p: any) => {
+                    let role = p.role || 'student';
+                    return {
+                        id: p.id,
+                        fullName: p.full_name || 'Name',
+                        email: p.email || 'Email',
+                        role: role,
+                        status: 'active',
+                        registeredAgo: new Date(p.created_at || Date.now()).toLocaleDateString(),
+                    };
+                }));
+            }
 
-    const [activities, setActivities] = useState<Activity[]>([
-        {
-            id: 'a1',
-            type: 'owner_register',
-            message: 'New owner registered: Mrs. K. Perera',
-            timeAgo: '5 min ago',
-        },
-        {
-            id: 'a2',
-            type: 'flagged',
-            message: 'Listing flagged by user: Campus Corner Rooms',
-            timeAgo: '22 min ago',
-        },
-        {
-            id: 'a3',
-            type: 'student_signup',
-            message: 'New student signup: Amali Fernando',
-            timeAgo: '1 hr ago',
-        },
-    ]);
+            // Fetch listings from listings table
+            const { data: listingsData } = await supabase
+                .from('listings')
+                .select('*, profiles(full_name)');
 
-    // SYSTEM NOTIFICATIONS STATE
-    const [notifications, setNotifications] = useState([
-        {
-            id: 'n1',
-            title: 'Critical Flagged Listing',
-            body: 'Kasun Perera flagged "Campus Corner Rooms" for Misleading Photos.',
-            time: '2 hrs ago',
-            read: false,
-        },
-        {
-            id: 'n2',
-            title: 'New Sign-Up Verification Required',
-            body: 'Landlord "Mrs. Kumari Perera" has set up a new account profile.',
-            time: '5 mins ago',
-            read: false,
-        },
-        {
-            id: 'n3',
-            title: 'Weekly Report Ready',
-            body: 'UniStay LK database report of boarding occupancy generated.',
-            time: 'Yesterday',
-            read: true,
-        },
-    ]);
+            if (listingsData) {
+                setListings(listingsData.map((item: any) => ({
+                    id: item.id,
+                    name: item.name,
+                    hostName: item.profiles?.full_name || 'Landlord',
+                    address: item.address,
+                    price: item.price,
+                    status: item.status || 'active',
+                    rating: item.rating || 5.0,
+                })));
+            }
+
+            // Fetch notifications
+            const { data: notifData } = await supabase
+                .from('notifications')
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (notifData) {
+                setNotifications(notifData.map((n: any) => ({
+                    id: n.id,
+                    title: n.title,
+                    body: n.body,
+                    time: new Date(n.created_at).toLocaleDateString(),
+                    read: n.read,
+                })));
+            }
+        } catch (e) {
+            console.error('Error fetching admin data:', e);
+        }
+    };
+
+    useEffect(() => {
+        fetchAdminData();
+    }, []);
 
     // Read counter
     const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
@@ -231,37 +127,58 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
     };
 
     // ACTIONS FOR LISTINGS
-    const handleApproveListing = (id: string) => {
+    const handleApproveListing = async (id: string) => {
         const target = listings.find((l) => l.id === id);
         if (!target) return;
 
-        setListings(
-            listings.map((l) => (l.id === id ? { ...l, status: 'active' } : l))
-        );
-        addActivityLog('approve', `Approved property listing: ${target.name}`);
-        Alert.alert('Status Updated', `Listing "${target.name}" is now Active.`);
+        try {
+            const { error } = await supabase.from('listings').update({ status: 'active' }).eq('id', id);
+            if (error) throw error;
+            setListings(
+                listings.map((l) => (l.id === id ? { ...l, status: 'active' } : l))
+            );
+            addActivityLog('approve', `Approved property listing: ${target.name}`);
+            Alert.alert('Status Updated', `Listing "${target.name}" is now Active.`);
+        } catch (e: any) {
+            console.error(e);
+            Alert.alert('Error', e.message || 'Failed to approve listing.');
+        }
     };
 
-    const handleRejectListing = (id: string) => {
+    const handleRejectListing = async (id: string) => {
         const target = listings.find((l) => l.id === id);
         if (!target) return;
 
-        setListings(
-            listings.map((l) => (l.id === id ? { ...l, status: 'rejected' } : l))
-        );
-        addActivityLog('reject', `Rejected property listing: ${target.name}`);
-        Alert.alert('Status Updated', `Listing "${target.name}" was Rejected.`);
+        try {
+            const { error } = await supabase.from('listings').update({ status: 'rejected' }).eq('id', id);
+            if (error) throw error;
+            setListings(
+                listings.map((l) => (l.id === id ? { ...l, status: 'rejected' } : l))
+            );
+            addActivityLog('reject', `Rejected property listing: ${target.name}`);
+            Alert.alert('Status Updated', `Listing "${target.name}" was Rejected.`);
+        } catch (e: any) {
+            console.error(e);
+            Alert.alert('Error', e.message || 'Failed to reject listing.');
+        }
     };
 
-    const handleSuspendListing = (id: string) => {
+    const handleSuspendListing = async (id: string) => {
         const target = listings.find((l) => l.id === id);
         if (!target) return;
 
-        setListings(
-            listings.map((l) => (l.id === id ? { ...l, status: 'suspended' } : l))
-        );
-        addActivityLog('suspend', `Suspended listing: ${target.name}`);
-        Alert.alert('Status Updated', `Listing "${target.name}" was Suspended.`);
+        try {
+            const { error } = await supabase.from('listings').update({ status: 'inactive' }).eq('id', id);
+            if (error) throw error;
+            setListings(
+                listings.map((l) => (l.id === id ? { ...l, status: 'suspended' } : l))
+            );
+            addActivityLog('suspend', `Suspended listing: ${target.name}`);
+            Alert.alert('Status Updated', `Listing "${target.name}" was Suspended.`);
+        } catch (e: any) {
+            console.error(e);
+            Alert.alert('Error', e.message || 'Failed to suspend listing.');
+        }
     };
 
     // ACTIONS FOR REPORTS
@@ -307,13 +224,28 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
     };
 
     // Clear notifications array
-    const handleMarkAllNotificationsRead = () => {
+    const handleMarkAllNotificationsRead = async () => {
+        try {
+            await supabase
+                .from('notifications')
+                .update({ read: true });
+        } catch (e) {
+            console.error(e);
+        }
         setNotifications(notifications.map((n) => ({ ...n, read: true })));
     };
 
-    const handleClearNotifications = () => {
+    const handleClearNotifications = async () => {
+        try {
+            await supabase
+                .from('notifications')
+                .delete();
+        } catch (e) {
+            console.error(e);
+        }
         setNotifications([]);
     };
+
 
     // RENDER SUB VIEWS
     const renderActiveTabScreen = () => {

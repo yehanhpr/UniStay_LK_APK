@@ -139,3 +139,106 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
     AFTER INSERT ON auth.users
     FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- ========================================================
+-- 5. Listings Table
+-- ========================================================
+CREATE TABLE IF NOT EXISTS public.listings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+    name TEXT NOT NULL,
+    address TEXT NOT NULL,
+    price NUMERIC NOT NULL,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    photos TEXT[] DEFAULT '{}'::TEXT[] NOT NULL,
+    rating NUMERIC DEFAULT 5.0 NOT NULL,
+    views INTEGER DEFAULT 0 NOT NULL,
+    inquiries INTEGER DEFAULT 0 NOT NULL,
+    status TEXT DEFAULT 'active' NOT NULL CHECK (status IN ('active', 'inactive')),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Enable RLS
+ALTER TABLE public.listings ENABLE ROW LEVEL SECURITY;
+
+-- Listings Policies
+CREATE POLICY "Allow public read access to listings" 
+    ON public.listings FOR SELECT 
+    USING (true);
+
+CREATE POLICY "Allow owners to insert own listings" 
+    ON public.listings FOR INSERT 
+    WITH CHECK (auth.uid() = owner_id);
+
+CREATE POLICY "Allow owners to update own listings" 
+    ON public.listings FOR UPDATE 
+    USING (auth.uid() = owner_id);
+
+CREATE POLICY "Allow owners to delete own listings" 
+    ON public.listings FOR DELETE 
+    USING (auth.uid() = owner_id);
+
+-- ========================================================
+-- 6. Inquiries Table
+-- ========================================================
+CREATE TABLE IF NOT EXISTS public.inquiries (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    listing_id UUID REFERENCES public.listings(id) ON DELETE CASCADE NOT NULL,
+    sender_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+    message TEXT NOT NULL,
+    status TEXT DEFAULT 'new' NOT NULL CHECK (status IN ('new', 'replied', 'pending')),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Enable RLS
+ALTER TABLE public.inquiries ENABLE ROW LEVEL SECURITY;
+
+-- Inquiries Policies
+CREATE POLICY "Allow users to read related inquiries" 
+    ON public.inquiries FOR SELECT 
+    USING (
+        auth.uid() = sender_id OR 
+        auth.uid() IN (SELECT owner_id FROM public.listings WHERE id = listing_id)
+    );
+
+CREATE POLICY "Allow students to insert inquiries" 
+    ON public.inquiries FOR INSERT 
+    WITH CHECK (auth.uid() = sender_id);
+
+CREATE POLICY "Allow related users to update inquiries" 
+    ON public.inquiries FOR UPDATE 
+    USING (
+        auth.uid() = sender_id OR 
+        auth.uid() IN (SELECT owner_id FROM public.listings WHERE id = listing_id)
+    );
+
+-- ========================================================
+-- 7. Notifications Table
+-- ========================================================
+CREATE TABLE IF NOT EXISTS public.notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    read BOOLEAN DEFAULT false NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Enable RLS
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+
+-- Notifications Policies
+CREATE POLICY "Allow users to select own notifications" 
+    ON public.notifications FOR SELECT 
+    USING (auth.uid() = user_id);
+
+-- Allow system inserts for any verified users
+CREATE POLICY "Allow users to insert notifications" 
+    ON public.notifications FOR INSERT 
+    WITH CHECK (true);
+
+CREATE POLICY "Allow users to update own notifications" 
+    ON public.notifications FOR UPDATE 
+    USING (auth.uid() = user_id);
+

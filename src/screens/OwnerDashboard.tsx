@@ -62,169 +62,156 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
     const [isDarkMode, setIsDarkMode] = useState(false);
     const [notifModalVisible, setNotifModalVisible] = useState(false);
 
-    // Initial notifications state for landords
-    const [notifications, setNotifications] = useState([
-        {
-            id: 'on1',
-            title: 'New Student Inquiry',
-            body: 'Kasun Perera sent a request for Sunrise Student Residence.',
-            time: '2 hrs ago',
-            read: false,
-        },
-        {
-            id: 'on2',
-            title: 'Listing Approved',
-            body: 'Your boarding place Golden Valley Boys Hostel is approved by Admin.',
-            time: '5 hrs ago',
-            read: false,
-        },
-        {
-            id: 'on3',
-            title: 'System Alert',
-            body: 'Platform Commission rates updated to 5%. Check settings page.',
-            time: 'Yesterday',
-            read: true,
-        },
-    ]);
+    // Dynamic database state
+    const [notifications, setNotifications] = useState<any[]>([]);
+    const [listings, setListings] = useState<Listing[]>([]);
+    const [inquiries, setInquiries] = useState<Inquiry[]>([]);
+    const [listingsLoading, setListingsLoading] = useState(true);
+
+    const [profile, setProfile] = useState<LandlordProfile>({
+        fullName: 'Landlord Name',
+        phone: '',
+        email: '',
+        nic: '',
+        address: '',
+    });
 
     const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
 
-    const handleMarkAllNotificationsRead = () => {
+    const handleMarkAllNotificationsRead = async () => {
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                await supabase
+                    .from('notifications')
+                    .update({ read: true })
+                    .eq('user_id', user.id);
+            }
+        } catch (e) {
+            console.error(e);
+        }
         setNotifications(notifications.map((n) => ({ ...n, read: true })));
     };
 
-    const handleClearNotifications = () => {
+    const handleClearNotifications = async () => {
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                await supabase
+                    .from('notifications')
+                    .delete()
+                    .eq('user_id', user.id);
+            }
+        } catch (e) {
+            console.error(e);
+        }
         setNotifications([]);
     };
 
-    // 1. Listings State (Initialized with Mock data matching screenshot)
-    const [listings, setListings] = useState<Listing[]>([
-        {
-            id: '1',
-            name: 'Sunrise Student Residence',
-            address: 'Peradeniya Road, Kandy',
-            price: 8500,
-            views: 240,
-            inquiries: 12,
-            rating: 4.8,
-            status: 'active',
-            photos: ['https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=500&q=80'],
-            latitude: 7.275,
-            longitude: 80.605,
-        },
-        {
-            id: '2',
-            name: 'Green Valley Boys Hostel',
-            address: 'Gatambe, Kandy',
-            price: 6500,
-            views: 240,
-            inquiries: 12,
-            rating: 4.5,
-            status: 'active',
-            photos: ['https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=500&q=80'],
-            latitude: 7.271,
-            longitude: 80.601,
-        },
-        {
-            id: '3',
-            name: 'Scholars Inn',
-            address: 'Ampitiya, Kandy',
-            price: 9200,
-            views: 240,
-            inquiries: 12,
-            rating: 4.9,
-            status: 'active',
-            photos: ['https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=500&q=80'],
-            latitude: 7.283,
-            longitude: 80.648,
-        },
-    ]);
+    // Load registered metadata, listings, and inquiries from database
+    const fetchOwnerData = async () => {
+        try {
+            setListingsLoading(true);
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                // Fetch profile
+                const { data: dbProfile } = await supabase
+                    .from('profiles')
+                    .select('full_name, email, phone_number')
+                    .eq('id', user.id)
+                    .single();
 
-    // 2. Inquiries State (Initialized with Mock data matching screenshot)
-    const [inquiries, setInquiries] = useState<Inquiry[]>([
-        {
-            id: '1',
-            sender: 'Kasun Perera',
-            university: 'Univ. of Peradeniya',
-            property: 'Sunrise Student Residence',
-            message: 'Is the single room available from January? What is the deposit?',
-            time: '2 hrs ago',
-            status: 'new',
-        },
-        {
-            id: '2',
-            sender: 'Nishani Jayawardena',
-            university: 'SLIIT Kandy',
-            property: 'Green Valley Boys Hostel',
-            message: 'Can I visit tomorrow at 3pm for a viewing?',
-            time: '5 hrs ago',
-            status: 'replied',
-        },
-        {
-            id: '3',
-            sender: 'Thilina Silva',
-            university: 'Univ. of Peradeniya',
-            property: 'Sunrise Student Residence',
-            message: 'What is the deposit amount and is it refundable?',
-            time: 'Yesterday',
-            status: 'pending',
-        },
-        {
-            id: '4',
-            sender: 'Amali Fernando',
-            university: 'Kandy Tech College',
-            property: 'Green Valley Boys Hostel',
-            message: 'Does the room include electricity in the price?',
-            time: '2 days ago',
-            status: 'replied',
-        },
-    ]);
+                const { data: dbDetails } = await supabase
+                    .from('owner_details')
+                    .select('nic_number, property_address')
+                    .eq('id', user.id)
+                    .single();
 
-    // 3. Profile details state
-    const [profile, setProfile] = useState<LandlordProfile>({
-        fullName: 'Mr. Nimal Silva',
-        phone: '071-234-5678',
-        email: 'nimal.silva@email.com',
-        nic: '9XXXXXX1234V',
-        address: 'Gatambe, Kandy',
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-    });
-
-    // Try to load custom registered metadata from database if verified profile exists
-    useEffect(() => {
-        const fetchRealProfile = async () => {
-            try {
-                const { data: { user } } = await supabase.auth.getUser();
-                if (user) {
-                    const { data: dbProfile } = await supabase
-                        .from('profiles')
-                        .select('full_name, email, phone_number')
-                        .eq('id', user.id)
-                        .single();
-
-                    const { data: dbDetails } = await supabase
-                        .from('owner_details')
-                        .select('nic_number, property_address, whatsapp_number')
-                        .eq('id', user.id)
-                        .single();
-
-                    if (dbProfile) {
-                        setProfile({
-                            fullName: dbProfile.full_name || user.email?.split('@')[0] || 'Landlord',
-                            phone: dbProfile.phone_number || 'Not provided',
-                            email: dbProfile.email || user.email || '',
-                            nic: dbDetails?.nic_number || 'Under review',
-                            address: dbDetails?.property_address || 'Under review',
-                            avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-                        });
-                    }
+                if (dbProfile) {
+                    setProfile({
+                        fullName: dbProfile.full_name || 'Landlord',
+                        phone: dbProfile.phone_number || '',
+                        email: dbProfile.email || user.email || '',
+                        nic: dbDetails?.nic_number || 'Under review',
+                        address: dbDetails?.property_address || 'Under review',
+                        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+                    });
                 }
-            } catch (err) {
-                console.log('Error pulling owner info:', err);
-            }
-        };
 
-        fetchRealProfile();
+                // Fetch physical listings
+                const { data: listingsData } = await supabase
+                    .from('listings')
+                    .select('*')
+                    .eq('owner_id', user.id);
+
+                if (listingsData) {
+                    setListings(listingsData.map((item: any) => ({
+                        id: item.id,
+                        name: item.name,
+                        address: item.address,
+                        price: item.price,
+                        views: 0,
+                        inquiries: 0,
+                        rating: item.rating || 5.0,
+                        status: item.status,
+                        photos: item.photos || [],
+                        latitude: item.latitude,
+                        longitude: item.longitude,
+                    })));
+                }
+
+                // Fetch inquiries
+                const { data: inquiriesData } = await supabase
+                    .from('inquiries')
+                    .select('*, listings!inner(name, owner_id), sender:profiles!inquiries_sender_id_fkey(full_name, student_details(university))')
+                    .eq('listings.owner_id', user.id);
+
+                if (inquiriesData) {
+                    setInquiries(inquiriesData.map((inq: any) => {
+                        let uni = 'University of Peradeniya';
+                        if (inq.sender?.student_details?.length > 0) {
+                            uni = inq.sender.student_details[0].university || uni;
+                        } else if (inq.sender?.student_details?.university) {
+                            uni = inq.sender.student_details.university;
+                        }
+                        return {
+                            id: inq.id,
+                            sender: inq.sender?.full_name || 'Student',
+                            university: uni,
+                            property: inq.listings?.name || 'Property',
+                            message: inq.message,
+                            time: new Date(inq.created_at).toLocaleDateString(),
+                            status: inq.status,
+                        };
+                    }));
+                }
+
+                // Fetch notifications
+                const { data: notifData } = await supabase
+                    .from('notifications')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .order('created_at', { ascending: false });
+
+                if (notifData) {
+                    setNotifications(notifData.map((n: any) => ({
+                        id: n.id,
+                        title: n.title,
+                        body: n.body,
+                        time: new Date(n.created_at).toLocaleDateString(),
+                        read: n.read,
+                    })));
+                }
+            }
+        } catch (err) {
+            console.log('Error pulling owner info:', err);
+        } finally {
+            setListingsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchOwnerData();
     }, []);
 
     const handleLogout = async () => {
@@ -233,38 +220,99 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
     };
 
     // State updaters for child tabs
-    const handleAddListing = (name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => {
-        const newListing: Listing = {
-            id: Date.now().toString(),
-            name,
-            address,
-            price,
-            views: 0,
-            inquiries: 0,
-            rating: 5.0,
-            status: 'active',
-            photos: photos || [],
-            latitude,
-            longitude,
-        };
-        setListings([newListing, ...listings]);
+    const handleAddListing = async (name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => {
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
+
+            const { error } = await supabase.from('listings').insert({
+                owner_id: user.id,
+                name,
+                address,
+                price,
+                photos: photos || [],
+                latitude: latitude || 7.2906,
+                longitude: longitude || 80.6337,
+                status: 'active',
+                rating: 5.0,
+            });
+
+            if (error) throw error;
+            Alert.alert('Success', 'Listing added successfully.');
+            fetchOwnerData();
+        } catch (e: any) {
+            console.error(e);
+            Alert.alert('Error', e.message || 'Failed to add listing.');
+        }
     };
 
-    const handleEditListing = (id: string, name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => {
-        setListings(listings.map(l => l.id === id ? { ...l, name, address, price, photos: photos || [], latitude, longitude } : l));
+    const handleEditListing = async (id: string, name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => {
+        try {
+            const { error } = await supabase.from('listings').update({
+                name,
+                address,
+                price,
+                photos: photos || [],
+                latitude: latitude || 7.2906,
+                longitude: longitude || 80.6337,
+            }).eq('id', id);
+
+            if (error) throw error;
+            Alert.alert('Success', 'Listing updated successfully.');
+            fetchOwnerData();
+        } catch (e: any) {
+            console.error(e);
+            Alert.alert('Error', e.message || 'Failed to update listing.');
+        }
     };
 
-    const handleDeleteListing = (id: string) => {
-        setListings(listings.filter(l => l.id !== id));
+    const handleDeleteListing = async (id: string) => {
+        try {
+            const { error } = await supabase.from('listings').delete().eq('id', id);
+            if (error) throw error;
+            Alert.alert('Success', 'Listing deleted successfully.');
+            fetchOwnerData();
+        } catch (e: any) {
+            console.error(e);
+            Alert.alert('Error', e.message || 'Failed to delete listing.');
+        }
     };
 
-    const handleUpdateInquiryStatus = (id: string, status: 'replied' | 'pending') => {
-        setInquiries(inquiries.map(inq => inq.id === id ? { ...inq, status } : inq));
+    const handleUpdateInquiryStatus = async (id: string, status: 'replied' | 'pending') => {
+        try {
+            const { error } = await supabase.from('inquiries').update({ status }).eq('id', id);
+            if (error) throw error;
+            fetchOwnerData();
+        } catch (e) {
+            console.error(e);
+        }
     };
 
-    const handleUpdateProfile = (updatedProfile: LandlordProfile) => {
-        setProfile(updatedProfile);
+    const handleUpdateProfile = async (updatedProfile: LandlordProfile) => {
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
+
+            const { error: profileErr } = await supabase.from('profiles').update({
+                full_name: updatedProfile.fullName,
+                phone_number: updatedProfile.phone,
+            }).eq('id', user.id);
+
+            const { error: detailsErr } = await supabase.from('owner_details').update({
+                nic_number: updatedProfile.nic,
+                property_address: updatedProfile.address,
+            }).eq('id', user.id);
+
+            if (profileErr || detailsErr) throw profileErr || detailsErr;
+
+            setProfile(updatedProfile);
+            Alert.alert('Success', 'Profile updated successfully.');
+        } catch (e: any) {
+            console.error(e);
+            Alert.alert('Error', e.message || 'Failed to update profile.');
+        }
     };
+
 
     const renderActiveContent = () => {
         switch (activeTab) {
