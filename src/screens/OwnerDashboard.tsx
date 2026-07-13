@@ -34,6 +34,8 @@ interface Listing {
     rating: number;
     status: 'active' | 'inactive';
     photos?: string[];
+    latitude?: number;
+    longitude?: number;
 }
 
 interface Inquiry {
@@ -107,6 +109,8 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
             rating: 4.8,
             status: 'active',
             photos: ['https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=500&q=80'],
+            latitude: 7.275,
+            longitude: 80.605,
         },
         {
             id: '2',
@@ -118,6 +122,8 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
             rating: 4.5,
             status: 'active',
             photos: ['https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=500&q=80'],
+            latitude: 7.271,
+            longitude: 80.601,
         },
         {
             id: '3',
@@ -129,6 +135,8 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
             rating: 4.9,
             status: 'active',
             photos: ['https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=500&q=80'],
+            latitude: 7.283,
+            longitude: 80.648,
         },
     ]);
 
@@ -225,7 +233,7 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
     };
 
     // State updaters for child tabs
-    const handleAddListing = (name: string, address: string, price: number, photos?: string[]) => {
+    const handleAddListing = (name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => {
         const newListing: Listing = {
             id: Date.now().toString(),
             name,
@@ -236,12 +244,14 @@ export default function OwnerDashboard({ onLogout }: OwnerDashboardProps) {
             rating: 5.0,
             status: 'active',
             photos: photos || [],
+            latitude,
+            longitude,
         };
         setListings([newListing, ...listings]);
     };
 
-    const handleEditListing = (id: string, name: string, address: string, price: number, photos?: string[]) => {
-        setListings(listings.map(l => l.id === id ? { ...l, name, address, price, photos: photos || [] } : l));
+    const handleEditListing = (id: string, name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => {
+        setListings(listings.map(l => l.id === id ? { ...l, name, address, price, photos: photos || [], latitude, longitude } : l));
     };
 
     const handleDeleteListing = (id: string) => {

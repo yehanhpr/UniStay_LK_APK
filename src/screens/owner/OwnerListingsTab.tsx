@@ -34,12 +34,14 @@ interface Listing {
     rating: number;
     status: 'active' | 'inactive';
     photos?: string[];
+    latitude?: number;
+    longitude?: number;
 }
 
 interface OwnerListingsTabProps {
     listings: Listing[];
-    onAddListing: (name: string, address: string, price: number, photos?: string[]) => void;
-    onEditListing: (id: string, name: string, address: string, price: number, photos?: string[]) => void;
+    onAddListing: (name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => void;
+    onEditListing: (id: string, name: string, address: string, price: number, photos?: string[], latitude?: number, longitude?: number) => void;
     onDeleteListing: (id: string) => void;
     isDarkMode: boolean;
 }
@@ -60,6 +62,8 @@ export default function OwnerListingsTab({
     const [address, setAddress] = useState('');
     const [price, setPrice] = useState('');
     const [photos, setPhotos] = useState<string[]>([]);
+    const [latitude, setLatitude] = useState('');
+    const [longitude, setLongitude] = useState('');
 
     const [isEditMode, setIsEditMode] = useState(false);
     const [editId, setEditId] = useState('');
@@ -69,6 +73,8 @@ export default function OwnerListingsTab({
         setAddress('');
         setPrice('');
         setPhotos([]);
+        setLatitude('');
+        setLongitude('');
         setIsEditMode(false);
         setModalVisible(true);
     };
@@ -78,6 +84,8 @@ export default function OwnerListingsTab({
         setAddress(listing.address);
         setPrice(listing.price.toString());
         setPhotos(listing.photos || []);
+        setLatitude(listing.latitude ? listing.latitude.toString() : '');
+        setLongitude(listing.longitude ? listing.longitude.toString() : '');
         setEditId(listing.id);
         setIsEditMode(true);
         setModalVisible(true);
@@ -105,11 +113,23 @@ export default function OwnerListingsTab({
             return;
         }
 
+        const latNum = latitude.trim() ? parseFloat(latitude.trim()) : undefined;
+        const lngNum = longitude.trim() ? parseFloat(longitude.trim()) : undefined;
+
+        if (latitude.trim() && (isNaN(latNum!) || latNum! < -90 || latNum! > 90)) {
+            Alert.alert('Invalid Latitude', 'Latitude must be a valid number between -90 and 90.');
+            return;
+        }
+        if (longitude.trim() && (isNaN(lngNum!) || lngNum! < -180 || lngNum! > 180)) {
+            Alert.alert('Invalid Longitude', 'Longitude must be a valid number between -180 and 180.');
+            return;
+        }
+
         if (isEditMode) {
-            onEditListing(editId, name.trim(), address.trim(), numericPrice, photos);
+            onEditListing(editId, name.trim(), address.trim(), numericPrice, photos, latNum, lngNum);
             Alert.alert('Success', 'Property listing updated successfully!');
         } else {
-            onAddListing(name.trim(), address.trim(), numericPrice, photos);
+            onAddListing(name.trim(), address.trim(), numericPrice, photos, latNum, lngNum);
             Alert.alert('Success', 'New property listed successfully!');
         }
 
@@ -273,6 +293,26 @@ export default function OwnerListingsTab({
                                 keyboardType="numeric"
                                 value={price}
                                 onChangeText={setPrice}
+                            />
+
+                            <Text style={[styles.inputLabel, isDarkMode && { color: '#dddddd' }]}>Google Map Latitude (Optional)</Text>
+                            <TextInput
+                                style={[styles.textInput, isDarkMode && { backgroundColor: '#2d2d2d', borderColor: '#444444', color: '#ffffff' }]}
+                                placeholder="e.g. 7.275"
+                                placeholderTextColor={isDarkMode ? '#666666' : '#999999'}
+                                keyboardType="numeric"
+                                value={latitude}
+                                onChangeText={setLatitude}
+                            />
+
+                            <Text style={[styles.inputLabel, isDarkMode && { color: '#dddddd' }]}>Google Map Longitude (Optional)</Text>
+                            <TextInput
+                                style={[styles.textInput, isDarkMode && { backgroundColor: '#2d2d2d', borderColor: '#444444', color: '#ffffff' }]}
+                                placeholder="e.g. 80.605"
+                                placeholderTextColor={isDarkMode ? '#666666' : '#999999'}
+                                keyboardType="numeric"
+                                value={longitude}
+                                onChangeText={setLongitude}
                             />
 
                             <Text style={[styles.inputLabel, isDarkMode && { color: '#dddddd' }]}>Property Photos</Text>

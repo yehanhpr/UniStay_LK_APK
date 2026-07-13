@@ -27,6 +27,7 @@ type ScreenState =
 
 export default function App() {
     const [currentScreen, setCurrentScreen] = useState<ScreenState>('splash');
+    const [nextScreen, setNextScreen] = useState<ScreenState>('onboarding');
     const [authLoading, setAuthLoading] = useState(true);
     const [session, setSession] = useState<any>(null);
 
@@ -45,6 +46,19 @@ export default function App() {
                 const { data: { session } } = await supabase.auth.getSession();
                 setSession(session);
                 if (session && session.user) {
+                    // Check session recency (7 days)
+                    const lastSignIn = session.user.last_sign_in_at ? new Date(session.user.last_sign_in_at) : null;
+                    if (lastSignIn) {
+                        const now = new Date();
+                        const elapsedMs = now.getTime() - lastSignIn.getTime();
+                        const elapsedDays = elapsedMs / (1000 * 60 * 60 * 24);
+                        if (elapsedDays > 7) {
+                            await supabase.auth.signOut();
+                            setNextScreen('login');
+                            return;
+                        }
+                    }
+
                     // Fetch user role from database
                     const { data: profile, error } = await supabase
                         .from('profiles')
@@ -55,16 +69,16 @@ export default function App() {
                     if (!error && profile) {
                         const role = profile.role;
                         if (role === 'student') {
-                            setCurrentScreen('student_dashboard');
+                            setNextScreen('student_dashboard');
                         } else if (role === 'owner') {
-                            setCurrentScreen('owner_dashboard');
+                            setNextScreen('owner_dashboard');
                         } else if (role === 'admin') {
-                            setCurrentScreen('admin_dashboard');
+                            setNextScreen('admin_dashboard');
                         } else {
-                            setCurrentScreen('login');
+                            setNextScreen('login');
                         }
                     } else {
-                        setCurrentScreen('login');
+                        setNextScreen('login');
                     }
                 }
             } catch (err) {
@@ -128,7 +142,7 @@ export default function App() {
     // Navigation routing switchboard
     switch (currentScreen) {
         case 'splash':
-            return <SplashScreen onAnimationComplete={() => setCurrentScreen('onboarding')} />;
+            return <SplashScreen onAnimationComplete={() => setCurrentScreen(nextScreen)} />;
         case 'onboarding':
             return <OnboardingScreen onComplete={() => setCurrentScreen('login')} />;
         case 'login':

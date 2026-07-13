@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     StyleSheet,
     View,
@@ -13,6 +13,8 @@ import {
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Theme } from '../theme/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import MapView, { Marker, Callout } from 'react-native-maps';
+import * as Location from 'expo-location';
 
 // Import newly created sub-screens
 import StudentProfileScreen from './StudentProfileScreen';
@@ -40,6 +42,8 @@ const AVAILABLE_PLACES = [
         features: ['WiFi', 'Parking', 'Security'],
         extraFeatureCount: 2,
         university: 'University of Peradeniya',
+        latitude: 7.275,
+        longitude: 80.605,
     },
     {
         id: '2',
@@ -52,6 +56,8 @@ const AVAILABLE_PLACES = [
         features: ['WiFi', 'Security', 'Hot Water'],
         extraFeatureCount: 1,
         university: 'University of Peradeniya',
+        latitude: 7.271,
+        longitude: 80.601,
     },
     {
         id: '3',
@@ -65,6 +71,8 @@ const AVAILABLE_PLACES = [
         features: ['WiFi', 'Parking', 'Security'],
         extraFeatureCount: 3,
         university: 'University of Peradeniya',
+        latitude: 7.283,
+        longitude: 80.648,
     },
     {
         id: '4',
@@ -77,6 +85,8 @@ const AVAILABLE_PLACES = [
         features: ['WiFi', 'Security', 'Hot Water'],
         extraFeatureCount: 2,
         university: 'University of Peradeniya',
+        latitude: 7.291,
+        longitude: 80.641,
     },
 ];
 
@@ -87,6 +97,44 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
     const [selectedFilterCategory, setSelectedFilterCategory] = useState('All');
     const [isDarkMode, setIsDarkMode] = useState(false);
     const [notifModalVisible, setNotifModalVisible] = useState(false);
+
+    // Live Geolocation state
+    const [userLocation, setUserLocation] = useState<Location.LocationObject | null>(null);
+    const [locationError, setLocationError] = useState<string | null>(null);
+
+    useEffect(() => {
+        (async () => {
+            try {
+                let { status } = await Location.requestForegroundPermissionsAsync();
+                if (status !== 'granted') {
+                    setLocationError('Permission to access location was denied');
+                    return;
+                }
+
+                let loc = await Location.getCurrentPositionAsync({});
+                setUserLocation(loc);
+            } catch (err: any) {
+                setLocationError(err.message || 'Error fetching location');
+            }
+        })();
+    }, []);
+
+    const getMapRegion = () => {
+        if (userLocation) {
+            return {
+                latitude: userLocation.coords.latitude,
+                longitude: userLocation.coords.longitude,
+                latitudeDelta: 0.04,
+                longitudeDelta: 0.04,
+            };
+        }
+        return {
+            latitude: 7.2906,
+            longitude: 80.6337,
+            latitudeDelta: 0.05,
+            longitudeDelta: 0.05,
+        };
+    };
 
     // Initial student notifications state
     const [notifications, setNotifications] = useState([
@@ -184,45 +232,52 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
     const renderFullMapTab = () => {
         return (
             <View style={[styles.mapTabContainer, isDarkMode && { backgroundColor: '#1a1a1a' }]}>
-                {/* Map Illustration Background */}
-                <View style={[styles.fullMapMock, isDarkMode && { backgroundColor: '#25352f' }]}>
-                    <Ionicons name="map" size={80} color={isDarkMode ? '#3a4b44' : Theme.colors.dotInactive} />
-                    <Text style={[styles.mapLabel, isDarkMode && { color: '#aaaaaa' }]}>Kandy Interactive Boarding Map</Text>
+                <MapView
+                    style={StyleSheet.absoluteFill}
+                    initialRegion={getMapRegion()}
+                    showsUserLocation={true}
+                    showsMyLocationButton={true}
+                >
+                    {userLocation && (
+                        <Marker
+                            coordinate={{
+                                latitude: userLocation.coords.latitude,
+                                longitude: userLocation.coords.longitude,
+                            }}
+                            title="My Location"
+                            description="You are currently here"
+                            pinColor="blue"
+                        />
+                    )}
 
-                    {/* Simulated price pins on the map */}
-                    <TouchableOpacity
-                        style={[styles.mapPricingPin, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: '30%', left: '20%' }]}
-                        onPress={() => setSelectedDetailId('2')}
-                    >
-                        <Text style={[styles.mapPinPriceText, isDarkMode && { color: '#ffffff' }]}>Rs 6.5k</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.mapPricingPin, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: '45%', left: '55%' }]}
-                        onPress={() => setSelectedDetailId('1')}
-                    >
-                        <Text style={[styles.mapPinPriceText, { backgroundColor: '#f43f5e', color: '#ffffff' }]}>Rs 8.5k (Sunrise)</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.mapPricingPin, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: '25%', left: '70%' }]}
-                        onPress={() => setSelectedDetailId('3')}
-                    >
-                        <Text style={[styles.mapPinPriceText, isDarkMode && { color: '#ffffff' }]}>Rs 9.2k</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.mapPricingPin, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: '65%', left: '40%' }]}
-                        onPress={() => setSelectedDetailId('4')}
-                    >
-                        <Text style={[styles.mapPinPriceText, isDarkMode && { color: '#ffffff' }]}>Rs. 8.0k</Text>
-                    </TouchableOpacity>
-                </View>
+                    {AVAILABLE_PLACES.map((place) => {
+                        const lat = place.latitude;
+                        const lng = place.longitude;
+                        if (!lat || !lng) return null;
+                        return (
+                            <Marker
+                                key={place.id}
+                                coordinate={{ latitude: lat, longitude: lng }}
+                                title={place.name}
+                                description={place.price}
+                                pinColor="red"
+                            >
+                                <Callout onPress={() => setSelectedDetailId(place.id)}>
+                                    <View style={{ padding: 6, minWidth: 140 }}>
+                                        <Text style={{ fontFamily: Theme.fonts.bodyBold, fontSize: 13, fontWeight: '700', color: Theme.colors.textDark }}>{place.name}</Text>
+                                        <Text style={{ fontFamily: Theme.fonts.bodyBold, fontSize: 11, color: Theme.colors.primary, marginTop: 2 }}>{place.price}</Text>
+                                        <Text style={{ fontSize: 9, color: '#888888', marginTop: 4 }}>Tap to view details</Text>
+                                    </View>
+                                </Callout>
+                            </Marker>
+                        );
+                    })}
+                </MapView>
 
                 {/* Floating Map Info Bar overlay */}
                 <View style={[styles.mapFloatingInfo, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2b2b2b' }]}>
                     <Ionicons name="information-circle" size={18} color={Theme.colors.primary} />
-                    <Text style={[styles.mapFloatingInfoText, isDarkMode && { color: '#ffffff' }]}>Tap pins to view details of nearest boarding places</Text>
+                    <Text style={[styles.mapFloatingInfoText, isDarkMode && { color: '#ffffff' }]}>Tap balloons to view details of nearest boarding places</Text>
                 </View>
             </View>
         );
@@ -312,27 +367,42 @@ export default function StudentDashboard({ session, onLogout }: StudentDashboard
                     </TouchableOpacity>
                 </View>
 
-                <View style={[styles.miniMapCard, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2b2b2b' }]}>
-                    {/* Simulated mini map with pin markers */}
-                    <View style={[styles.miniMapImageMock, isDarkMode && { backgroundColor: '#25352f' }]}>
-                        <Feather name="map" size={24} color={isDarkMode ? '#3a4b44' : Theme.colors.dotInactive} />
-                        <Text style={[styles.miniMapSubtitle, isDarkMode && { color: '#888888' }]}>Kandy, Sri Lanka</Text>
-
-                        {/* Position simulated pills */}
-                        <View style={[styles.miniMapPriceTag, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: 20, left: 30 }]}>
-                            <Text style={[styles.miniMapTagText, isDarkMode && { color: '#ffffff' }]}>Rs. 9.2k</Text>
-                        </View>
-                        <View style={[styles.miniMapPriceTag, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: 50, left: 100 }]}>
-                            <Text style={[styles.miniMapTagText, isDarkMode && { color: '#ffffff' }]}>Rs. 6.5k</Text>
-                        </View>
-                        <View style={[styles.miniMapPriceTag, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2d3748' }, { top: 30, left: 180 }]}>
-                            <Text style={[styles.miniMapTagText, isDarkMode && { color: '#ffffff' }]}>Rs. 8.5k</Text>
-                        </View>
-                        <View style={[styles.miniMapPriceTag, { top: 60, left: 220, backgroundColor: '#f43f5e' }]}>
-                            <Text style={[styles.miniMapTagText, { color: '#ffffff' }]}>Rs. 7.0k</Text>
-                        </View>
-                    </View>
-                </View>
+                <TouchableOpacity
+                    style={[styles.miniMapCard, isDarkMode && { backgroundColor: '#1e1e1e', borderColor: '#2b2b2b' }]}
+                    onPress={() => setActiveTab('map')}
+                    activeOpacity={0.9}
+                >
+                    <MapView
+                        style={{ width: '100%', height: '100%' }}
+                        initialRegion={getMapRegion()}
+                        scrollEnabled={false}
+                        zoomEnabled={false}
+                        pitchEnabled={false}
+                        rotateEnabled={false}
+                    >
+                        {userLocation && (
+                            <Marker
+                                coordinate={{
+                                    latitude: userLocation.coords.latitude,
+                                    longitude: userLocation.coords.longitude,
+                                }}
+                                pinColor="blue"
+                            />
+                        )}
+                        {AVAILABLE_PLACES.map((place) => {
+                            const lat = place.latitude;
+                            const lng = place.longitude;
+                            if (!lat || !lng) return null;
+                            return (
+                                <Marker
+                                    key={place.id}
+                                    coordinate={{ latitude: lat, longitude: lng }}
+                                    pinColor="red"
+                                />
+                            );
+                        })}
+                    </MapView>
+                </TouchableOpacity>
 
                 {/* Listings feed */}
                 <View style={styles.sectionHeaderRow}>

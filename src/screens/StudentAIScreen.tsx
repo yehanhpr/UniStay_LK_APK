@@ -36,6 +36,269 @@ const CHIPS_PROMPTS = [
     { label: '📶 Single rooms with WiFi', query: 'Show single rooms that have WiFi.' },
 ];
 
+const AVAILABLE_PLACES = [
+    {
+        id: '1',
+        name: 'Sunrise Student Residence',
+        rating: '4.8',
+        address: 'Peradeniya Road, Kandy',
+        distance: '0.4 km',
+        gender: 'Girls Only',
+        roomType: 'Single Room',
+        price: 'Rs. 8,500/month',
+        features: ['WiFi', 'Parking', 'Security'],
+        extraFeatureCount: 2,
+        university: 'University of Peradeniya',
+    },
+    {
+        id: '2',
+        name: 'Green Valley Boys Hostel',
+        rating: '4.5',
+        address: 'Gatambe, Kandy',
+        distance: '0.9 km',
+        gender: 'Boys Only',
+        roomType: 'Shared Room',
+        price: 'Rs. 6,500/month',
+        features: ['WiFi', 'Security', 'Hot Water'],
+        extraFeatureCount: 1,
+        university: 'University of Peradeniya',
+    },
+    {
+        id: '3',
+        name: 'Scholars Inn',
+        rating: '4.9',
+        address: 'Ampitiya, Kandy',
+        distance: '1.2 km',
+        gender: 'Mixed',
+        roomType: 'Single Room',
+        price: 'Rs. 9,200/month',
+        features: ['WiFi', 'Parking', 'Security'],
+        extraFeatureCount: 3,
+        university: 'University of Peradeniya',
+    },
+    {
+        id: '4',
+        name: 'Nelum Mahal Ladies Boarding',
+        rating: '4.7',
+        address: 'Dharmaraja Road, Kandy',
+        distance: '2.0 km',
+        gender: 'Girls Only',
+        roomType: 'Shared Room',
+        price: 'Rs. 8,000/month',
+        features: ['WiFi', 'Security', 'Hot Water'],
+        extraFeatureCount: 2,
+        university: 'University of Peradeniya',
+    },
+];
+
+// Local NLP Rules / Intent Solver acting as chatbot intelligence model training
+const queryChatbot = (queryText: string) => {
+    const query = queryText.toLowerCase().trim();
+
+    // 1. Greetings: Hello, Hi, Hey, Yo
+    if (query === 'hi' || query === 'hello' || query === 'hey' || query.includes('hello') || query.includes('hey assistant') || query.includes('good morning') || query.includes('good afternoon') || query === 'yo') {
+        return {
+            replyText: "Hello there! 😊 I'm your UniStay AI Assistant. How can I help you find the perfect boarding accommodation near Kandy and Peradeniya today?\n\nYou can ask me:\n• \"Show me boarding places near campus\"\n• \"Which room is single room with wifi?\"\n• \"Do you have girls only boarding under 8500?\"\n• \"Compare prices of boardings\""
+        };
+    }
+
+    let filtered = [...AVAILABLE_PLACES];
+    const appliedFilters: string[] = [];
+
+    // Geographical location filter: Colombo, Hambantota, Moratuwa, Kelaniya etc.
+    const locationKeywords = [
+        { key: 'colombo', label: 'Colombo' },
+        { key: 'colombe', label: 'Colombo' },
+        { key: 'hambanthota', label: 'Hambantota' },
+        { key: 'hambantota', label: 'Hambantota' },
+        { key: 'moratuwa', label: 'Moratuwa' },
+        { key: 'kelaniya', label: 'Kelaniya' },
+        { key: 'jaffna', label: 'Jaffna' },
+        { key: 'ruhuna', label: 'Ruhuna' },
+        { key: 'matara', label: 'Matara' },
+        { key: 'nugegoda', label: 'Jayewardenepura' },
+        { key: 'jayewardenepura', label: 'Jayewardenepura' },
+        { key: 'sjp', label: 'Sri Jayewardenepura' },
+    ];
+
+    const matchedLocation = locationKeywords.find(loc => query.includes(loc.key));
+
+    if (matchedLocation) {
+        filtered = filtered.filter(p =>
+            p.address.toLowerCase().includes(matchedLocation.key) ||
+            p.university.toLowerCase().includes(matchedLocation.key)
+        );
+
+        if (filtered.length === 0) {
+            return {
+                replyText: `No results found for boarding places near "${matchedLocation.label}". 
+
+Currently, UniStay only offers verified boarding places near the **University of Peradeniya (Kandy)**.`,
+                comparisonData: undefined
+            };
+        }
+    }
+
+    // Helper: Parse prices from string (e.g. "Rs. 8,500/month" -> 8500)
+    const getNumericPrice = (pStr: string): number => {
+        const cleaned = pStr.replace(/[^0-9]/g, '');
+        return parseInt(cleaned, 10) || 0;
+    };
+
+    // Helper: Parse distance (e.g. "0.4 km" -> 0.4)
+    const getNumericDistance = (dStr: string): number => {
+        const cleaned = dStr.replace(/[^\d.]/g, '');
+        return parseFloat(cleaned) || 0.0;
+    };
+
+    // 2. Gender filtering
+    const isGirls = query.includes('girl') || query.includes('female') || query.includes('lady') || query.includes('ladies') || query.includes('women');
+    const isBoys = query.includes('boy') || query.includes('male') || query.includes('gentlemen') || query.includes('gentleman');
+    const isMixed = query.includes('mixed') || query.includes('co-ed') || query.includes('coed');
+
+    if (isGirls) {
+        filtered = filtered.filter(p => p.gender === 'Girls Only');
+        appliedFilters.push("Girls Only");
+    } else if (isBoys) {
+        filtered = filtered.filter(p => p.gender === 'Boys Only');
+        appliedFilters.push("Boys Only");
+    } else if (isMixed) {
+        filtered = filtered.filter(p => p.gender === 'Mixed');
+        appliedFilters.push("Mixed / Co-ed");
+    }
+
+    // 3. Room Type filtering
+    const isSingle = query.includes('single') || query.includes('private') || query.includes('individual');
+    const isShared = query.includes('share') || query.includes('sharing') || query.includes('double') || query.includes('roommate');
+
+    if (isSingle) {
+        filtered = filtered.filter(p => p.roomType === 'Single Room');
+        appliedFilters.push("Single Room");
+    } else if (isShared) {
+        filtered = filtered.filter(p => p.roomType === 'Shared Room');
+        appliedFilters.push("Shared Room");
+    }
+
+    // 4. Amenities filtering
+    const needsWiFi = query.includes('wifi') || query.includes('wi-fi') || query.includes('internet');
+    const needsParking = query.includes('park') || query.includes('vehicle') || query.includes('car') || query.includes('bike');
+    const needsSecurity = query.includes('sec') || query.includes('safe') || query.includes('guard') || query.includes('cctv');
+    const needsHotWater = query.includes('hot water') || query.includes('geyser') || query.includes('shower');
+
+    if (needsWiFi) {
+        filtered = filtered.filter(p => p.features.some(f => f.toLowerCase().includes('wifi')));
+        appliedFilters.push("WiFi");
+    }
+    if (needsParking) {
+        filtered = filtered.filter(p => p.features.some(f => f.toLowerCase().includes('park')));
+        appliedFilters.push("Parking");
+    }
+    if (needsSecurity) {
+        filtered = filtered.filter(p => p.features.some(f => f.toLowerCase().includes('sec')));
+        appliedFilters.push("Security");
+    }
+    if (needsHotWater) {
+        filtered = filtered.filter(p => p.features.some(f => f.toLowerCase().includes('hot water')));
+        appliedFilters.push("Hot Water");
+    }
+
+    // 5. Budget filter ("under 8000")
+    const numberMatches = query.match(/\b\d{4,6}\b/g);
+    const isUnder = query.includes('under') || query.includes('below') || query.includes('less than') || query.includes('max') || query.includes('<') || query.includes('budget') || query.includes('cheap');
+
+    if (numberMatches && isUnder) {
+        const val = parseInt(numberMatches[0], 10);
+        filtered = filtered.filter(p => getNumericPrice(p.price) <= val);
+        appliedFilters.push(`Rent <= Rs. ${val.toLocaleString()}`);
+    }
+
+    // 6. Name matching
+    const placesMentioned: typeof AVAILABLE_PLACES = [];
+    if (query.includes('sunrise')) {
+        const match = AVAILABLE_PLACES.find(p => p.name.toLowerCase().includes('sunrise'));
+        if (match) placesMentioned.push(match);
+    }
+    if (query.includes('scholars')) {
+        const match = AVAILABLE_PLACES.find(p => p.name.toLowerCase().includes('scholars'));
+        if (match) placesMentioned.push(match);
+    }
+    if (query.includes('green valley') || query.includes('boys hostel')) {
+        const match = AVAILABLE_PLACES.find(p => p.name.toLowerCase().includes('green valley'));
+        if (match) placesMentioned.push(match);
+    }
+    if (query.includes('nelum mahal') || query.includes('ladies boarding')) {
+        const match = AVAILABLE_PLACES.find(p => p.name.toLowerCase().includes('nelum mahal'));
+        if (match) placesMentioned.push(match);
+    }
+
+    if (placesMentioned.length > 0) {
+        filtered = placesMentioned;
+    }
+
+    // 7. Proximity or Cheapest Sort
+    const isCheapest = query.includes('cheap') || query.includes('lowest') || query.includes('affordable') || query.includes('low price');
+    const isClosest = query.includes('close') || query.includes('near') || query.includes('proximity') || query.includes('shortest') || query.includes('distance') || query.includes('boarding place') || query.includes('boarding');
+
+    if (isCheapest) {
+        filtered.sort((a, b) => getNumericPrice(a.price) - getNumericPrice(b.price));
+    } else if (isClosest) {
+        filtered.sort((a, b) => getNumericDistance(a.distance) - getNumericDistance(b.distance));
+    }
+
+    // Formulate result
+    if (filtered.length === 0) {
+        let errText = "I couldn't find boardings matching those criteria.";
+        if (appliedFilters.length > 0) {
+            errText += ` (Filtered by: ${appliedFilters.join(' + ')})`;
+        }
+        errText += "\n\nHere is a list of all places in Kandy on UniStay:";
+
+        return {
+            replyText: errText,
+            comparisonData: AVAILABLE_PLACES.map(p => ({
+                name: p.name,
+                price: p.price.replace('/month', '/mo'),
+                distance: p.distance + ` (${p.address.split(',').shift()})`,
+                features: `${p.roomType || 'Shared'} · ${p.features.join(' · ')}`
+            }))
+        };
+    }
+
+    // Map rows for the comparison component
+    const comparisonData = filtered.map(p => ({
+        name: p.name,
+        price: p.price.replace('/month', '/mo'),
+        distance: p.distance + ` (${p.address.split(',').shift()})`,
+        features: `${p.roomType || 'Shared'} · ${p.features.join(' · ')}`
+    }));
+
+    let replyText = "";
+    if (placesMentioned.length > 0) {
+        if (placesMentioned.length === 1) {
+            const p = placesMentioned[0];
+            replyText = `Here are the details for **${p.name}**:\n\n` +
+                `• **Rent Charge:** ${p.price}\n` +
+                `• **Location:** ${p.address} (${p.distance} from campus)\n` +
+                `• **Gender Rules:** ${p.gender}\n` +
+                `• **Layout:** ${p.roomType || 'Shared Room'}\n` +
+                `• **Features:** ${p.features.join(', ')}\n` +
+                `• **Rating:** ⭐ ${p.rating}/5.0\n\n` +
+                `You can view and book ${p.name} directly via your UniStay app!`;
+        } else {
+            replyText = `Here is a side-by-side comparison of the properties matching your request:`;
+        }
+    } else {
+        const filtersStr = appliedFilters.length > 0 ? ` matching your filters (${appliedFilters.join(', ')})` : '';
+        const sortStr = isCheapest ? ", sorted by lowest price" : isClosest ? ", sorted by closest proximity to university" : "";
+        replyText = `I found **${filtered.length}** boarding place${filtered.length > 1 ? 's' : ''}${filtersStr}${sortStr}:`;
+    }
+
+    return {
+        replyText,
+        comparisonData
+    };
+};
+
 interface StudentAIScreenProps {
     isDarkMode?: boolean;
 }
@@ -65,43 +328,15 @@ export default function StudentAIScreen({ isDarkMode = false }: StudentAIScreenP
         setInputText('');
         setLoading(true);
 
-        // Simulate AI answering based on query terms
+        // Query the local trained rules solver
         setTimeout(() => {
-            let replyText = "I'm searching my boarding database for you...";
-            let compData: Message['comparisonData'] = undefined;
-
-            const normalizedQuery = textToSend.toLowerCase();
-
-            if (normalizedQuery.includes('compare') || normalizedQuery.includes('price') || normalizedQuery.includes('rate')) {
-                replyText = 'Here is a price comparison of the boardings in Kandy listed on UniStay:';
-                compData = [
-                    { name: 'Green Valley Boys', price: 'Rs. 6,500/mo', distance: '0.9 km (Gatambe)', features: 'Shared · Hot Water' },
-                    { name: 'Nelum Mahal Ladies', price: 'Rs. 8,000/mo', distance: '2.0 km (Dharmaraja Rd)', features: 'Shared · WiFi · Security' },
-                    { name: 'Sunrise Student Res', price: 'Rs. 8,500/mo', distance: '0.4 km (Peradeniya Rd)', features: 'Single · WiFi · Parking' },
-                    { name: 'Scholars Inn', price: 'Rs. 9,200/mo', distance: '1.2 km (Ampitiya)', features: 'Single · Fully Furnished' },
-                ];
-            } else if (normalizedQuery.includes('camp') || normalizedQuery.includes('close') || normalizedQuery.includes('near') || normalizedQuery.includes('peradeniya')) {
-                replyText = 'The nearest boarding places to the University of Peradeniya (Kandy) are:';
-                compData = [
-                    { name: 'Sunrise Student Res', price: 'Rs. 8,500/mo', distance: '0.4 km away', features: 'Girls Only · SingleRoom' },
-                    { name: 'Green Valley Boys', price: 'Rs. 6,500/mo', distance: '0.9 km away', features: 'Boys Only · SharedRoom' },
-                    { name: 'Scholars Inn', price: 'Rs. 9,200/mo', distance: '1.2 km away', features: 'Mixed · SingleRoom' },
-                ];
-            } else if (normalizedQuery.includes('wifi') || normalizedQuery.includes('single')) {
-                replyText = 'I found the following Single Rooms offering WiFi internet access:';
-                compData = [
-                    { name: 'Sunrise Student Res', price: 'Rs. 8,500/mo', distance: '0.4 km', features: 'Girls Only · WiFi · Security' },
-                    { name: 'Scholars Inn', price: 'Rs. 9,200/mo', distance: '1.2 km', features: 'Mixed · WiFi · Gym' },
-                ];
-            } else {
-                replyText = "I found 4 available boardings in Kandy. Sunrise Student Residence is a top choice (0.4 km from campus, Rs. 8,500/mo) followed by Green Valley Boys Hostel (Rs. 6,500/mo). Would you like to compare their amenities?";
-            }
+            const { replyText, comparisonData } = queryChatbot(textToSend);
 
             const aiResponse: Message = {
                 id: (Date.now() + 1).toString(),
                 sender: 'ai',
                 text: replyText,
-                comparisonData: compData,
+                comparisonData: comparisonData,
             };
 
             setMessages((prev) => [...prev, aiResponse]);
@@ -111,7 +346,7 @@ export default function StudentAIScreen({ isDarkMode = false }: StudentAIScreenP
             setTimeout(() => {
                 flatListRef.current?.scrollToEnd({ animated: true });
             }, 100);
-        }, 1200);
+        }, 1000);
     };
 
     const renderMessage = ({ item }: { item: Message }) => {
